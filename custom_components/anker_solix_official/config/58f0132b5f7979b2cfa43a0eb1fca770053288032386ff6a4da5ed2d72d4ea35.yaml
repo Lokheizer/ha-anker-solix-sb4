@@ -279,6 +279,31 @@ read_quantities:
     count: 2
     icon: "mdi:power-socket-de"
 
+  # Fork: reactive power of the off-grid socket, signed. Sits inside the
+  # 10208-10265 batch range. "var" is not covered by the unit-based
+  # inference: declare the device class.
+  off_grid_reactive_power:
+    translation_key: "off_grid_reactive_power"
+    address: 10235
+    data_type: "INT32"
+    unit: "var"
+    gain: 1
+    count: 2
+    icon: "mdi:sine-wave"
+    device_class: "reactive_power"
+
+  # Fork: number of off-grid switching operations (counter). Sits inside the
+  # 10090-10156 batch range. No unit, so the state class is declared.
+  off_grid_switch_count:
+    translation_key: "off_grid_switch_count"
+    address: 10154
+    data_type: "UINT16"
+    unit: "/"
+    gain: 1
+    count: 1
+    icon: "mdi:counter"
+    state_class: "total_increasing"
+
   # Fork: grid measurements at the AC port. The current is signed.
   grid_voltage:
     translation_key: "grid_voltage"

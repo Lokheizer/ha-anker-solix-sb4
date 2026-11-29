@@ -128,6 +128,12 @@
       "off_grid_power": {
         "name": "Puissance hors réseau"
       },
+      "off_grid_reactive_power": {
+        "name": "Puissance réactive hors réseau"
+      },
+      "off_grid_switch_count": {
+        "name": "Commutations hors réseau"
+      },
       "grid_voltage": {
         "name": "Tension du réseau"
       },

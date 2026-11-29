@@ -279,6 +279,26 @@ read_quantities:
     count: 2
     icon: "mdi:power-socket-de"
 
+  # Fork: voltage and current of the off-grid socket. Display only, both sit
+  # inside the 10208-10265 batch range.
+  off_grid_voltage:
+    translation_key: "off_grid_voltage"
+    address: 10224
+    data_type: "UINT16"
+    unit: "V"
+    gain: 10
+    count: 1
+    icon: "mdi:sine-wave"
+
+  off_grid_current:
+    translation_key: "off_grid_current"
+    address: 10230
+    data_type: "UINT16"
+    unit: "A"
+    gain: 100
+    count: 1
+    icon: "mdi:current-ac"
+
   # Fork: grid measurements at the AC port. The current is signed.
   grid_voltage:
     translation_key: "grid_voltage"

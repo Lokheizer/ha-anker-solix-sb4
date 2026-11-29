@@ -128,6 +128,12 @@
       "off_grid_power": {
         "name": "Off-grid vermogen"
       },
+      "off_grid_reactive_power": {
+        "name": "Off-grid blindvermogen"
+      },
+      "off_grid_switch_count": {
+        "name": "Off-grid schakelingen"
+      },
       "grid_voltage": {
         "name": "Netspanning"
       },

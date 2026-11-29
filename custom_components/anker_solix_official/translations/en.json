@@ -128,6 +128,12 @@
       "off_grid_power": {
         "name": "Off-grid Power"
       },
+      "off_grid_voltage": {
+        "name": "Off-grid Voltage"
+      },
+      "off_grid_current": {
+        "name": "Off-grid Current"
+      },
       "grid_voltage": {
         "name": "Grid Voltage"
       },

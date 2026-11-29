@@ -128,6 +128,12 @@
       "off_grid_power": {
         "name": "Offgrid-Leistung"
       },
+      "off_grid_voltage": {
+        "name": "Offgrid-Spannung"
+      },
+      "off_grid_current": {
+        "name": "Offgrid-Strom"
+      },
       "grid_voltage": {
         "name": "Netzspannung"
       },

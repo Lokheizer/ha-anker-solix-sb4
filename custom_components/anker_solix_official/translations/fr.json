@@ -128,6 +128,12 @@
       "off_grid_power": {
         "name": "Puissance hors réseau"
       },
+      "off_grid_voltage": {
+        "name": "Tension hors réseau"
+      },
+      "off_grid_current": {
+        "name": "Courant hors réseau"
+      },
       "grid_voltage": {
         "name": "Tension du réseau"
       },

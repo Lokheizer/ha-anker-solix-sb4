@@ -327,6 +327,60 @@ class TestOffGridPowerSensor:
             assert sensors.get(translation_key, {}).get("name"), lang_file.name
 
 
+# key -> (address, data_type, unit, gain, count). Voltage and current of the
+# off-grid socket, display only. Both sit inside the 10208-10265 batch range.
+OFF_GRID_MEASUREMENT_SENSORS = {
+    "off_grid_voltage": (10224, "UINT16", "V", 10, 1),
+    "off_grid_current": (10230, "UINT16", "A", 100, 1),
+}
+
+# key -> (device class, display precision, sample value)
+OFF_GRID_MEASUREMENT_ENTITIES = {
+    "off_grid_voltage": (SensorDeviceClass.VOLTAGE, 1, 230.5),
+    "off_grid_current": (SensorDeviceClass.CURRENT, 2, 2.15),
+}
+
+
+@pytest.mark.parametrize("key", sorted(OFF_GRID_MEASUREMENT_SENSORS))
+class TestOffGridMeasurementSensors:
+    def test_matches_register_definition(self, key: str) -> None:
+        data_points, _ = _load_sb4_config()
+        dp = data_points[key]
+        actual = (dp["address"], dp["data_type"], dp["unit"], dp["gain"], dp["count"])
+        assert actual == OFF_GRID_MEASUREMENT_SENSORS[key]
+
+    def test_is_exposed_as_sensor(self, key: str) -> None:
+        data_points, _ = _load_sb4_config()
+        assert not data_points[key].get("internal")
+        assert _is_sensor_entity(key, data_points[key])
+
+    def test_sits_inside_the_10208_batch_range(self, key: str) -> None:
+        data_points, batch_ranges = _load_sb4_config()
+        dp = data_points[key]
+        last = dp["address"] + dp["count"] - 1
+        assert 10208 <= dp["address"] and last <= 10265
+        assert (10208, 10265, "input") in batch_ranges
+
+    def test_entity_is_a_measurement_with_matching_class(self, key: str) -> None:
+        device_class, precision, value = OFF_GRID_MEASUREMENT_ENTITIES[key]
+        entity = _make_entity(key, value)
+        assert entity.unique_id == f"test-entry_{key}"
+        assert entity.device_class == device_class
+        assert entity.state_class == SensorStateClass.MEASUREMENT
+        assert entity.native_unit_of_measurement == OFF_GRID_MEASUREMENT_SENSORS[key][2]
+        assert entity.suggested_display_precision == precision
+        assert entity.native_value == value
+
+    def test_translation_exists_in_all_languages(self, key: str) -> None:
+        data_points, _ = _load_sb4_config()
+        translation_key = data_points[key].get("translation_key", key)
+        for lang_file in _lang_files():
+            sensors = json.loads(lang_file.read_text(encoding="utf-8"))["entity"][
+                "sensor"
+            ]
+            assert sensors.get(translation_key, {}).get("name"), lang_file.name
+
+
 # Battery temperature: register definition from the HA-Anker-Solix-Extras
 # integration (signed, tenths of a degree Celsius). Last register of the
 # 10090-10156 batch range.

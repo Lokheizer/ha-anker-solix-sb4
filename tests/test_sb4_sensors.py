@@ -386,3 +386,104 @@ class TestBatteryTemperatureSensor:
                 "sensor"
             ]
             assert sensors.get(translation_key, {}).get("name"), lang_file.name
+
+
+# Off-grid reactive power: signed, in var. Sits inside the 10208-10265 batch
+# range next to off_grid_power (10233).
+OFF_GRID_REACTIVE_POWER = ("off_grid_reactive_power", (10235, "INT32", "var", 1, 2))
+
+
+class TestOffGridReactivePowerSensor:
+    def test_matches_register_definition(self) -> None:
+        key, expected = OFF_GRID_REACTIVE_POWER
+        data_points, _ = _load_sb4_config()
+        dp = data_points[key]
+        actual = (dp["address"], dp["data_type"], dp["unit"], dp["gain"], dp["count"])
+        assert actual == expected
+
+    def test_is_exposed_as_sensor(self) -> None:
+        key, _ = OFF_GRID_REACTIVE_POWER
+        data_points, _ = _load_sb4_config()
+        assert not data_points[key].get("internal")
+        assert "power_split_mode" not in data_points[key]
+        assert _is_sensor_entity(key, data_points[key])
+
+    def test_sits_inside_the_10208_batch_range(self) -> None:
+        key, _ = OFF_GRID_REACTIVE_POWER
+        data_points, batch_ranges = _load_sb4_config()
+        dp = data_points[key]
+        last = dp["address"] + dp["count"] - 1
+        assert (10208, 10265, "input") in batch_ranges
+        assert 10208 <= dp["address"] and last <= 10265
+
+    @pytest.mark.parametrize("value", [350, 0, -120])
+    def test_entity_is_a_reactive_power_measurement_keeping_the_sign(
+        self, value: int
+    ) -> None:
+        key, _ = OFF_GRID_REACTIVE_POWER
+        entity = _make_entity(key, value)
+        assert entity.unique_id == f"test-entry_{key}"
+        assert entity.device_class == SensorDeviceClass.REACTIVE_POWER
+        assert entity.state_class == SensorStateClass.MEASUREMENT
+        assert entity.native_unit_of_measurement == "var"
+        assert entity.suggested_display_precision == 0
+        assert entity.native_value == value
+
+    def test_translation_exists_in_all_languages(self) -> None:
+        key, _ = OFF_GRID_REACTIVE_POWER
+        data_points, _ = _load_sb4_config()
+        translation_key = data_points[key].get("translation_key", key)
+        for lang_file in _lang_files():
+            sensors = json.loads(lang_file.read_text(encoding="utf-8"))["entity"][
+                "sensor"
+            ]
+            assert sensors.get(translation_key, {}).get("name"), lang_file.name
+
+
+# Off-grid switching operations: unitless counter. Sits inside the 10090-10156
+# batch range.
+OFF_GRID_SWITCH_COUNT = ("off_grid_switch_count", (10154, "UINT16", "/", 1, 1))
+
+
+class TestOffGridSwitchCountSensor:
+    def test_matches_register_definition(self) -> None:
+        key, expected = OFF_GRID_SWITCH_COUNT
+        data_points, _ = _load_sb4_config()
+        dp = data_points[key]
+        actual = (dp["address"], dp["data_type"], dp["unit"], dp["gain"], dp["count"])
+        assert actual == expected
+
+    def test_is_exposed_as_sensor(self) -> None:
+        key, _ = OFF_GRID_SWITCH_COUNT
+        data_points, _ = _load_sb4_config()
+        assert not data_points[key].get("internal")
+        assert "value_mapping" not in data_points[key]
+        assert _is_sensor_entity(key, data_points[key])
+
+    def test_sits_inside_the_10090_batch_range(self) -> None:
+        key, _ = OFF_GRID_SWITCH_COUNT
+        data_points, batch_ranges = _load_sb4_config()
+        dp = data_points[key]
+        last = dp["address"] + dp["count"] - 1
+        assert (10090, 10156, "input") in batch_ranges
+        assert 10090 <= dp["address"] and last <= 10156
+
+    def test_entity_is_a_unitless_increasing_counter(self) -> None:
+        key, _ = OFF_GRID_SWITCH_COUNT
+        entity = _make_entity(key, 17)
+        assert entity.unique_id == f"test-entry_{key}"
+        assert entity.device_class is None
+        assert entity.state_class == SensorStateClass.TOTAL_INCREASING
+        assert entity.native_unit_of_measurement is None
+        assert entity.suggested_display_precision == 0
+        assert entity.native_value == 17
+
+    def test_translation_exists_in_all_languages(self) -> None:
+        key, _ = OFF_GRID_SWITCH_COUNT
+        data_points, _ = _load_sb4_config()
+        translation_key = data_points[key].get("translation_key", key)
+        for lang_file in _lang_files():
+            sensors = json.loads(lang_file.read_text(encoding="utf-8"))["entity"][
+                "sensor"
+            ]
+            assert sensors.get(translation_key, {}).get("name"), lang_file.name

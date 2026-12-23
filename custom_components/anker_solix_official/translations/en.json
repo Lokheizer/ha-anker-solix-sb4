@@ -128,6 +128,12 @@
       "off_grid_power": {
         "name": "Off-grid Power"
       },
+      "off_grid_reactive_power": {
+        "name": "Off-grid Reactive Power"
+      },
+      "off_grid_switch_count": {
+        "name": "Off-grid Switching Operations"
+      },
       "grid_voltage": {
         "name": "Grid Voltage"
       },

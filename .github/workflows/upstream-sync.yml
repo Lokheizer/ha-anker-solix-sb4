@@ -95,7 +95,17 @@ jobs:
             else
               echo "Merge conflicts detected - pushing plain upstream state instead."
               git merge --abort
+              FORK_HEAD=$(git rev-parse HEAD)
+              MERGE_BASE=$(git merge-base "$FORK_HEAD" "upstream/$UPSTREAM_BRANCH")
               git checkout -B "$SYNC_BRANCH" "upstream/$UPSTREAM_BRANCH"
+              # The plain upstream state lacks the fork's workflow changes, which
+              # GitHub rejects as a workflow update by GITHUB_TOKEN. If upstream did
+              # not touch the workflows itself, carry over the fork's files; this
+              # does not change the merge result.
+              if git diff --quiet "$MERGE_BASE" "upstream/$UPSTREAM_BRANCH" -- .github/workflows; then
+                git restore --source="$FORK_HEAD" --staged --worktree -- .github/workflows
+                git diff --cached --quiet || git commit -m "Keep fork workflow files"
+              fi
               echo "conflict=true" >> "$GITHUB_OUTPUT"
             fi
           fi
@@ -103,8 +113,21 @@ jobs:
       - name: Push sync branch
         id: push
         if: steps.check.outputs.pending == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.UPSTREAM_SYNC_TOKEN || github.token }}
         run: |
-          if git push --force origin "$SYNC_BRANCH"; then
+          push_branch() {
+            git push --force origin "$SYNC_BRANCH" && return 0
+            # A leftover branch from an earlier sync may contain older workflow
+            # files, so overwriting it counts as a workflow update. Recreate it,
+            # but only if no open pull request depends on it.
+            git ls-remote --exit-code --heads origin "$SYNC_BRANCH" > /dev/null || return 1
+            OPEN_PRS=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$SYNC_BRANCH" \
+                         --state open --json number --jq 'length') || return 1
+            [ "$OPEN_PRS" = "0" ] || return 1
+            git push origin --delete "$SYNC_BRANCH" && git push origin "$SYNC_BRANCH"
+          }
+          if push_branch; then
             echo "pushed=true" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Push failed (upstream probably changed workflow files; set secret UPSTREAM_SYNC_TOKEN)."

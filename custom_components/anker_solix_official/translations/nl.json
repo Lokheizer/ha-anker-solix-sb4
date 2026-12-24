@@ -55,6 +55,9 @@
     },
     "enable_backup_soc_first": {
       "message": "Deze functie vereist het inschakelen van de back-upreserveschakelaar in de instellingen van de Anker-app."
+    },
+    "export_limit_write_failed": {
+      "message": "De exportbegrenzing kon niet naar het apparaat worden geschreven. Zie het logboek voor details."
     }
   },
   "entity": {
@@ -77,8 +80,26 @@
       "battery_soh": {
         "name": "Batterijgezondheid"
       },
+      "battery_temperature": {
+        "name": "Batterijtemperatuur"
+      },
       "pv_power": {
         "name": "Zonne-energie"
+      },
+      "pv1_power": {
+        "name": "PV1-vermogen"
+      },
+      "pv2_power": {
+        "name": "PV2-vermogen"
+      },
+      "pv3_power": {
+        "name": "PV3-vermogen"
+      },
+      "pv4_power": {
+        "name": "PV4-vermogen"
+      },
+      "heating_power": {
+        "name": "Verwarmingsvermogen"
       },
       "battery_charging_power": {
         "name": "Laadvermogen van de batterij"
@@ -97,6 +118,18 @@
       },
       "ac_grid_output_power": {
         "name": "AC-uitvoer"
+      },
+      "off_grid_power": {
+        "name": "Off-grid vermogen"
+      },
+      "grid_voltage": {
+        "name": "Netspanning"
+      },
+      "grid_current": {
+        "name": "Netstroom"
+      },
+      "grid_frequency": {
+        "name": "Netfrequentie"
       },
       "pv_total_generation": {
         "name": "Totaal geproduceerde zonne-energie"
@@ -125,6 +158,12 @@
           "standby": "Stand-by",
           "fault": "Storing"
         }
+      },
+      "max_charge_power": {
+        "name": "Beschikbaar laadvermogen"
+      },
+      "max_discharge_power": {
+        "name": "Beschikbaar ontlaadvermogen"
       },
       "battery_status": {
         "name": "Apparaatstatus",
@@ -348,6 +387,14 @@
           "power_on": "Inschakelen",
           "power_off": "Uitschakelen"
         }
+      },
+      "export_limit_mode": {
+        "name": "Exportbegrenzing",
+        "state": {
+          "unlimited": "Onbeperkt",
+          "custom": "Aangepast",
+          "zero_export": "Nul-export"
+        }
       }
     },
     "number": {
@@ -368,6 +415,9 @@
       },
       "ac_active_power_percent": {
         "name": "Percentage actieve vermogensaanpassing"
+      },
+      "export_limit_power": {
+        "name": "Exportlimiet"
       }
     },
     "switch": {

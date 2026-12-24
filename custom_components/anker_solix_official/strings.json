@@ -57,8 +57,26 @@
       "battery_soh": {
         "name": "Battery SOH"
       },
+      "battery_temperature": {
+        "name": "Battery Temperature"
+      },
       "pv_power": {
         "name": "Solar Power"
+      },
+      "pv1_power": {
+        "name": "PV1 Power"
+      },
+      "pv2_power": {
+        "name": "PV2 Power"
+      },
+      "pv3_power": {
+        "name": "PV3 Power"
+      },
+      "pv4_power": {
+        "name": "PV4 Power"
+      },
+      "heating_power": {
+        "name": "Heating Power"
       },
       "battery_charging_power": {
         "name": "Battery Charging Power"
@@ -77,6 +95,18 @@
       },
       "ac_grid_output_power": {
         "name": "AC Output"
+      },
+      "off_grid_power": {
+        "name": "Off-grid Power"
+      },
+      "grid_voltage": {
+        "name": "Grid Voltage"
+      },
+      "grid_current": {
+        "name": "Grid Current"
+      },
+      "grid_frequency": {
+        "name": "Grid Frequency"
       },
       "pv_total_generation": {
         "name": "Total Solar Generation"
@@ -105,6 +135,12 @@
           "standby": "Standby",
           "fault": "Fault"
         }
+      },
+      "max_charge_power": {
+        "name": "Available Charge Power"
+      },
+      "max_discharge_power": {
+        "name": "Available Discharge Power"
       },
       "battery_status": {
         "name": "Device Status",
@@ -328,6 +364,14 @@
           "power_on": "Power On",
           "power_off": "Power Off"
         }
+      },
+      "export_limit_mode": {
+        "name": "Export Limitation",
+        "state": {
+          "unlimited": "Unlimited",
+          "custom": "Custom",
+          "zero_export": "Zero Export"
+        }
       }
     },
     "number": {
@@ -348,6 +392,9 @@
       },
       "ac_active_power_percent": {
         "name": "Active Power Adjust Percentage"
+      },
+      "export_limit_power": {
+        "name": "Export Limit"
       }
     },
     "switch": {

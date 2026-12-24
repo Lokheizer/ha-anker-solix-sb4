@@ -55,6 +55,9 @@
     },
     "enable_backup_soc_first": {
       "message": "Cette fonctionnalité nécessite d'activer l'interrupteur de réserve de secours dans les paramètres de l'application Anker."
+    },
+    "export_limit_write_failed": {
+      "message": "La limitation d'exportation n'a pas pu être écrite sur l'appareil. Consultez le journal pour plus de détails."
     }
   },
   "entity": {
@@ -77,8 +80,26 @@
       "battery_soh": {
         "name": "État de santé de la batterie"
       },
+      "battery_temperature": {
+        "name": "Température de la batterie"
+      },
       "pv_power": {
         "name": "Énergie solaire"
+      },
+      "pv1_power": {
+        "name": "Puissance PV1"
+      },
+      "pv2_power": {
+        "name": "Puissance PV2"
+      },
+      "pv3_power": {
+        "name": "Puissance PV3"
+      },
+      "pv4_power": {
+        "name": "Puissance PV4"
+      },
+      "heating_power": {
+        "name": "Puissance de chauffage"
       },
       "battery_charging_power": {
         "name": "Puissance de charge de la batterie"
@@ -97,6 +118,18 @@
       },
       "ac_grid_output_power": {
         "name": "Sortie CA"
+      },
+      "off_grid_power": {
+        "name": "Puissance hors réseau"
+      },
+      "grid_voltage": {
+        "name": "Tension du réseau"
+      },
+      "grid_current": {
+        "name": "Courant du réseau"
+      },
+      "grid_frequency": {
+        "name": "Fréquence du réseau"
       },
       "pv_total_generation": {
         "name": "Production solaire totale"
@@ -125,6 +158,12 @@
           "standby": "En veille",
           "fault": "Défaut"
         }
+      },
+      "max_charge_power": {
+        "name": "Puissance de charge disponible"
+      },
+      "max_discharge_power": {
+        "name": "Puissance de décharge disponible"
       },
       "battery_status": {
         "name": "Statut du périphérique",
@@ -348,6 +387,14 @@
           "power_on": "Marche",
           "power_off": "Arrêt"
         }
+      },
+      "export_limit_mode": {
+        "name": "Limitation d'exportation",
+        "state": {
+          "unlimited": "Illimité",
+          "custom": "Personnalisé",
+          "zero_export": "Zéro export"
+        }
       }
     },
     "number": {
@@ -368,6 +415,9 @@
       },
       "ac_active_power_percent": {
         "name": "Pourcentage d'ajustement de la puissance active"
+      },
+      "export_limit_power": {
+        "name": "Limite d'exportation"
       }
     },
     "switch": {

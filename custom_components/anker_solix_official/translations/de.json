@@ -55,6 +55,9 @@
     },
     "enable_backup_soc_first": {
       "message": "Diese Funktion erfordert das Aktivieren des Backup-Reserve-Schalters in den Einstellungen der Anker-App."
+    },
+    "export_limit_write_failed": {
+      "message": "Die Exportbegrenzung konnte nicht auf das Gerät geschrieben werden. Details stehen im Protokoll."
     }
   },
   "entity": {
@@ -77,8 +80,26 @@
       "battery_soh": {
         "name": "Batteriegesundheit"
       },
+      "battery_temperature": {
+        "name": "Batterietemperatur"
+      },
       "pv_power": {
         "name": "Solarstrom"
+      },
+      "pv1_power": {
+        "name": "PV1-Leistung"
+      },
+      "pv2_power": {
+        "name": "PV2-Leistung"
+      },
+      "pv3_power": {
+        "name": "PV3-Leistung"
+      },
+      "pv4_power": {
+        "name": "PV4-Leistung"
+      },
+      "heating_power": {
+        "name": "Heizleistung"
       },
       "battery_charging_power": {
         "name": "Batterieladeleistung"
@@ -97,6 +118,18 @@
       },
       "ac_grid_output_power": {
         "name": "AC-Ausgang"
+      },
+      "off_grid_power": {
+        "name": "Offgrid-Leistung"
+      },
+      "grid_voltage": {
+        "name": "Netzspannung"
+      },
+      "grid_current": {
+        "name": "Netzstrom"
+      },
+      "grid_frequency": {
+        "name": "Netzfrequenz"
       },
       "pv_total_generation": {
         "name": "Gesamte Solarstromerzeugung"
@@ -125,6 +158,12 @@
           "standby": "Standby",
           "fault": "Störung"
         }
+      },
+      "max_charge_power": {
+        "name": "Verfügbare Ladeleistung"
+      },
+      "max_discharge_power": {
+        "name": "Verfügbare Entladeleistung"
       },
       "battery_status": {
         "name": "Gerätestatus",
@@ -348,6 +387,14 @@
           "power_on": "Einschalten",
           "power_off": "Ausschalten"
         }
+      },
+      "export_limit_mode": {
+        "name": "Exportbegrenzung",
+        "state": {
+          "unlimited": "Unbegrenzt",
+          "custom": "Anpassen",
+          "zero_export": "Null-Export"
+        }
       }
     },
     "number": {
@@ -368,6 +415,9 @@
       },
       "ac_active_power_percent": {
         "name": "Wirkleistungsanpassung in Prozent"
+      },
+      "export_limit_power": {
+        "name": "Exportlimit"
       }
     },
     "switch": {

@@ -470,6 +470,10 @@ def test_should_not_expose_export_limit_controls_in_shipped_profiles(profile: Pa
 
     # Assert
     assert "export_limit" not in data_points
+    if "export_limit" in config:
+        # Fork: export_limit.py reads this raw register, it is not a control.
+        assert data_points["export_limit_value"]["internal"] is True
+        return
     assert "export_limit_value" not in data_points
 
 

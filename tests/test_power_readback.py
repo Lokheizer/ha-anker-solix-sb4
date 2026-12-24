@@ -58,7 +58,9 @@ def test_should_split_direction_and_power_without_device_writes(controls, signed
     # Assert
     assert actual_direction == expected_direction
     assert actual_power == abs(signed)
-    assert power.native_max_value == 99999
+    # Fork: devices with direction_max_values keep their fixed limit instead.
+    limits = power._config.get("direction_max_values", {})
+    assert power.native_max_value == limits.get(expected_direction, 99999)
     coordinator.write_register.assert_not_called()
     coordinator.hass.services.async_call.assert_not_called()
     direction.hass.services.async_call.assert_not_called()

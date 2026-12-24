@@ -20,6 +20,8 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .base_entity import AnkerSolixBaseEntity, async_setup_entities_with_retry
 from .const import DOMAIN, WRITE_CONDITION_REVERT_DELAY
 from .coordinator import AnkerSolixOfficialCoordinator
+from .export_limit import create_export_limit_numbers
+from .setpoint_limits import fixed_direction_max
 
 # Signal for mutual exclusion updates
 SIGNAL_MUTUAL_EXCLUSION_UPDATE = f"{DOMAIN}_mutual_exclusion_update"
@@ -63,6 +65,10 @@ async def async_setup_entry(
         entity_factory=lambda c, k, cfg: ModbusLocalDeviceNumber(c, k, cfg),
         platform_name="number",
     )
+
+    # Fork: export limitation (export_limit), see export_limit.py
+    if export_limit_numbers := create_export_limit_numbers(coordinator):
+        async_add_entities(export_limit_numbers)
 
 
 class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
@@ -158,6 +164,9 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
         power was available) impossible to enter. The device itself rejects
         values it cannot honour, so the UI offers a fixed wide ceiling.
         """
+        # Fork: fixed charge/discharge limits, see setpoint_limits.py
+        if (fixed_max := fixed_direction_max(self._config, self._get_power_direction)) is not None:
+            return fixed_max
         return self._config_max_value
 
     @property

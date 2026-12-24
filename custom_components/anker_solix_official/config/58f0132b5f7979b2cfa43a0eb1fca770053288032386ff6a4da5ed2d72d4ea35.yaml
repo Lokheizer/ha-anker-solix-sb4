@@ -23,6 +23,15 @@ batch_read_ranges:
   input:
     - 10000-10050
     - 10090-10156
+    # Fork: PV1-3 voltage/current (closed 6-register block). Ends at 10172 on
+    # purpose: 10173/10174 (PV4) are not implemented on this device, a batch
+    # that spans them only gets silent zeros appended by the firmware.
+    - 10167-10172
+    # Fork: grid voltage (10199) and grid current (10205). Kept apart from the
+    # 10208 block on purpose, so a firmware that rejects this range cannot take
+    # the sensors from 10208 on with it. 10200-10204 are read along but have no
+    # data points.
+    - 10199-10205
     - 10208-10265
     # Stops at 32774: 0x8007 (parallel_capability_mask) is read on its own
     # instead. A batch that spans it gets a silent zero appended by firmware
@@ -32,6 +41,8 @@ batch_read_ranges:
     - 32768-32774
   holding:
     - 10060-10072
+    # Fork: registers of the export limitation (upstream dropped them in 1.6.0).
+    - 10074-10081
     - 60000-60003
 
 # =======================================================================
@@ -75,6 +86,7 @@ read_quantities:
     count: 1
     icon: "mdi:information-outline"
     value_mapping:
+      0: "unknown"  # Fork: keep the state of register value 0
       1: "grid_tied"
       2: "off_grid"
       3: "standby"
@@ -111,6 +123,97 @@ read_quantities:
     gain: 1
     count: 2
     icon: "mdi:solar-power-variant"
+    internal: true
+
+  # Fork: MPPT input voltage/current of PV1-3 (internal, not displayed directly).
+  # They feed the calculated pvN_power sensors in derived_quantities below.
+  # Signed on purpose: at night the device reports small negative ADC offsets.
+  # PV4 has no registers on this device (10173/10174 are not implemented).
+  pv1_voltage:
+    translation_key: "pv1_voltage"
+    address: 10167
+    data_type: "INT16"
+    unit: "V"
+    gain: 10
+    count: 1
+    icon: "mdi:solar-panel"
+    internal: true
+
+  pv1_current:
+    translation_key: "pv1_current"
+    address: 10168
+    data_type: "INT16"
+    unit: "A"
+    gain: 100
+    count: 1
+    icon: "mdi:solar-panel"
+    internal: true
+
+  pv2_voltage:
+    translation_key: "pv2_voltage"
+    address: 10169
+    data_type: "INT16"
+    unit: "V"
+    gain: 10
+    count: 1
+    icon: "mdi:solar-panel"
+    internal: true
+
+  pv2_current:
+    translation_key: "pv2_current"
+    address: 10170
+    data_type: "INT16"
+    unit: "A"
+    gain: 100
+    count: 1
+    icon: "mdi:solar-panel"
+    internal: true
+
+  pv3_voltage:
+    translation_key: "pv3_voltage"
+    address: 10171
+    data_type: "INT16"
+    unit: "V"
+    gain: 10
+    count: 1
+    icon: "mdi:solar-panel"
+    internal: true
+
+  pv3_current:
+    translation_key: "pv3_current"
+    address: 10172
+    data_type: "INT16"
+    unit: "A"
+    gain: 100
+    count: 1
+    icon: "mdi:solar-panel"
+    internal: true
+
+  # Fork: signed AC active power and signed battery power (internal, not
+  # displayed directly). They feed the calculated heating_power sensor in
+  # derived_quantities below. Both sit inside the 10000-10050 batch range.
+  # active_power: positive = AC output, negative = charging from the grid
+  # (ac_grid_output_power / 10208 reports the amount without direction).
+  # Includes the off-grid socket (device test November 2026).
+  active_power:
+    translation_key: "active_power"
+    address: 10006
+    data_type: "INT32"
+    unit: "W"
+    gain: 1
+    count: 2
+    icon: "mdi:sine-wave"
+    internal: true
+
+  # battery_power: positive = discharging, negative = charging.
+  battery_power:
+    translation_key: "battery_power"
+    address: 10008
+    data_type: "INT32"
+    unit: "W"
+    gain: 1
+    count: 2
+    icon: "mdi:battery-sync"
     internal: true
 
   # Battery charging power - shows charging power (negative values from register become positive)
@@ -181,6 +284,50 @@ read_quantities:
     icon: "mdi:transmission-tower-export"
     power_split_mode: "positive_only"
 
+  # Fork: active power of the off-grid socket, positive = output to the socket.
+  # Address taken from the HA-Anker-Solix-Extras integration, confirmed on the
+  # device (matches a Shelly at the socket, November 2026). Display only: the
+  # socket is already part of active_power (10006), so heating_power must not
+  # subtract it again. Sits inside the 10208-10265 batch range.
+  off_grid_power:
+    translation_key: "off_grid_power"
+    address: 10233
+    data_type: "INT32"
+    unit: "W"
+    gain: 1
+    count: 2
+    icon: "mdi:power-socket-de"
+
+  # Fork: grid measurements at the AC port. The current is signed.
+  grid_voltage:
+    translation_key: "grid_voltage"
+    address: 10199
+    data_type: "UINT16"
+    unit: "V"
+    gain: 10
+    count: 1
+    icon: "mdi:sine-wave"
+
+  grid_current:
+    translation_key: "grid_current"
+    address: 10205
+    data_type: "INT16"
+    unit: "A"
+    gain: 100
+    count: 1
+    icon: "mdi:current-ac"
+
+  # "Hz" is not covered by the unit-based inference: declare the device class.
+  grid_frequency:
+    translation_key: "grid_frequency"
+    address: 10213
+    data_type: "UINT16"
+    unit: "Hz"
+    gain: 100
+    count: 1
+    icon: "mdi:sine-wave"
+    device_class: "frequency"
+
   pv_total_generation:
     translation_key: "pv_total_generation"
     address: 10018
@@ -242,7 +389,6 @@ read_quantities:
     gain: 1
     count: 2
     icon: "mdi:battery-charging-high"
-    internal: true
 
   max_discharge_power:
     translation_key: "max_discharge_power"
@@ -252,7 +398,34 @@ read_quantities:
     gain: 1
     count: 2
     icon: "mdi:battery-arrow-down-outline"
-    internal: true
+
+  # Fork: plant summary data points (Anker SOLIX Modbus Protocol V1.0.0)
+  # SOH is a percentage but not a charge level: drop the unit-inferred
+  # "battery" device class.
+  battery_soh:
+    translation_key: "battery_soh"
+    address: 10015
+    data_type: "UINT16"
+    unit: "%"
+    gain: 1
+    count: 1
+    icon: "mdi:battery-heart-variant"
+    device_class: "none"
+
+  # Fork: battery temperature, signed, in tenths of a degree Celsius. Register
+  # definition taken from the HA-Anker-Solix-Extras integration. Sits inside
+  # the 10090-10156 batch range. The device only reports whole degrees (raw
+  # value in steps of 10, device test November 2026), so the display precision
+  # is 0 instead of the gain-derived 1.
+  battery_temperature:
+    translation_key: "battery_temperature"
+    address: 10156
+    data_type: "INT16"
+    unit: "°C"
+    gain: 10
+    count: 1
+    icon: "mdi:thermometer"
+    display_precision: 0
 
   ems_mode_mask:
     translation_key: "ems_mode_mask"
@@ -295,6 +468,28 @@ read_quantities:
     gain: 1
     count: 1
     icon: "mdi:feature-search"
+    internal: true
+
+  # Fork: raw registers of the export limitation (see export_limit below).
+  # Internal: they are combined into one select and one number entity.
+  export_limit_enable:
+    translation_key: "export_limit_enable"
+    address: 10074
+    data_type: "UINT16"
+    unit: "/"
+    gain: 1
+    count: 1
+    icon: "mdi:transmission-tower-export"
+    internal: true
+
+  export_limit_value:
+    translation_key: "export_limit_value"
+    address: 10075
+    data_type: "INT32"
+    unit: "W"
+    gain: 1
+    count: 2
+    icon: "mdi:transmission-tower-export"
     internal: true
 
 # =======================================================================
@@ -377,6 +572,15 @@ control_items:
     max_value: 99999
     step: 1
     direction_entity: "battery_power_direction"
+    max_charge_power_entity: "max_charge_power"
+    max_discharge_power_entity: "max_discharge_power"
+    # Fork: fixed upper limit per direction instead of the currently available
+    # power (the two entities above only feed the attributes). Battery
+    # heating only starts when more charge power is requested than is
+    # available (upstream issue #172). SB4 E5000 Pro: 3600 W / 2500 W.
+    direction_max_values:
+      charge: 3600
+      discharge: 2500
     visibility_entity: "operating_mode"
     visibility_value: 3
     # Display the magnitude of the signed 10071/10072 setpoint from each poll.
@@ -449,6 +653,111 @@ control_items:
       operator: "eq"
       value: 1
       hint: "enable_backup_soc_first"
+
+# =======================================================================
+# Derived Quantities (fork feature, see derived_sensor.py)
+# =======================================================================
+# Sensors calculated from other data points instead of being read via Modbus.
+# - operation "product":    all sources multiplied
+# - operation "difference": first source minus all following sources
+# - operation "balance":    sum of sources minus sum of subtract (optional list)
+# - sources: data point keys from this file or derived quantities defined above
+# - min_value: lower clamp, precision: number of decimals (0 = whole numbers)
+derived_quantities:
+  # MPPT input power PV1-3 = voltage x current
+  pv1_power:
+    translation_key: "pv1_power"
+    unit: "W"
+    device_class: "power"
+    state_class: "measurement"
+    icon: "mdi:solar-panel"
+    operation: "product"
+    sources:
+      - "pv1_voltage"
+      - "pv1_current"
+    min_value: 0
+    precision: 0
+
+  pv2_power:
+    translation_key: "pv2_power"
+    unit: "W"
+    device_class: "power"
+    state_class: "measurement"
+    icon: "mdi:solar-panel"
+    operation: "product"
+    sources:
+      - "pv2_voltage"
+      - "pv2_current"
+    min_value: 0
+    precision: 0
+
+  pv3_power:
+    translation_key: "pv3_power"
+    unit: "W"
+    device_class: "power"
+    state_class: "measurement"
+    icon: "mdi:solar-panel"
+    operation: "product"
+    sources:
+      - "pv3_voltage"
+      - "pv3_current"
+    min_value: 0
+    precision: 0
+
+  # PV4 has no voltage/current registers on this device. It is the remainder of
+  # the PCS PV power (10002, without third-party PV) after PV1-3.
+  pv4_power:
+    translation_key: "pv4_power"
+    unit: "W"
+    device_class: "power"
+    state_class: "measurement"
+    icon: "mdi:solar-panel"
+    operation: "difference"
+    sources:
+      - "pv_power"
+      - "pv1_power"
+      - "pv2_power"
+      - "pv3_power"
+    min_value: 0
+    precision: 0
+
+  # Power that enters the device but does not leave it again (heating and
+  # conversion losses): PCS PV power + battery power (discharging positive,
+  # charging negative) - AC active power (output positive, grid charging
+  # negative; includes the off-grid socket, so off_grid_power is not subtracted
+  # separately). Third-party PV (10004) does not pass through the device.
+  heating_power:
+    translation_key: "heating_power"
+    unit: "W"
+    device_class: "power"
+    state_class: "measurement"
+    icon: "mdi:radiator"
+    operation: "balance"
+    sources:
+      - "pv_power"
+      - "battery_power"
+    subtract:
+      - "active_power"
+    min_value: 0
+    precision: 0
+
+# =======================================================================
+# Export Limitation (fork feature, see export_limit.py)
+# =======================================================================
+# Select "export_limit_mode" + number "export_limit_power", built from the two
+# raw data points above. Register combinations as written by the Anker app
+# (differs from the protocol sheet: 10074 is effectively "export allowed"):
+#   unlimited:   10074 = 1, 10075 = unlimited_value (-1 = 0xFFFF 0xFFFF)
+#   custom:      10074 = 1, 10075 = limit in W
+#   zero_export: 10074 = 0, 10075 = 0
+# min_value / max_value / step: range of the custom limit in W
+export_limit:
+  enable_entity: "export_limit_enable"
+  value_entity: "export_limit_value"
+  unlimited_value: -1
+  min_value: 100
+  max_value: 10000
+  step: 1
 
 # =============================================================================
 # Configuration Instructions

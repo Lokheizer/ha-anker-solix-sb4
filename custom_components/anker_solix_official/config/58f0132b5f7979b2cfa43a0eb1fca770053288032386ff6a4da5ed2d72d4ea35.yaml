@@ -742,10 +742,10 @@ derived_quantities:
 # =======================================================================
 # Select "export_limit_mode" + number "export_limit_power", built from the two
 # raw data points above. Register combinations as written by the Anker app
-# (differs from the protocol sheet: 10074 is effectively "export allowed"):
-#   unlimited:   10074 = 1, 10075 = unlimited_value (-1 = 0xFFFF 0xFFFF)
+# (firmware 1.0.4.11; older firmware used 10074 the other way round):
+#   unlimited:   10074 = 0, 10075 = unlimited_value (-1 = 0xFFFF 0xFFFF)
 #   custom:      10074 = 1, 10075 = limit in W
-#   zero_export: 10074 = 0, 10075 = 0
+#   zero_export: 10074 = 1, 10075 = 0
 # min_value / max_value / step: range of the custom limit in W
 export_limit:
   enable_entity: "export_limit_enable"

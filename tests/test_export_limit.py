@@ -242,13 +242,15 @@ class TestResolveMode:
         ("enable", "value", "expected"),
         [
             # The three combinations the Anker app writes.
-            (1, -1, MODE_UNLIMITED),
+            (0, -1, MODE_UNLIMITED),
             (1, 400, MODE_CUSTOM),
-            (0, 0, MODE_ZERO_EXPORT),
+            (1, 0, MODE_ZERO_EXPORT),
             # Enable register decides; the value is irrelevant when it is 0.
-            (0, 400, MODE_ZERO_EXPORT),
-            (0, None, MODE_ZERO_EXPORT),
-            (1, 0, MODE_CUSTOM),
+            (0, 0, MODE_UNLIMITED),
+            (0, 400, MODE_UNLIMITED),
+            (0, None, MODE_UNLIMITED),
+            # Active limit without a value: the app shows zero export.
+            (1, -1, MODE_ZERO_EXPORT),
             # 0x0000FFFF is a (huge) limit, not the "unlimited" marker.
             (1, 65535, MODE_CUSTOM),
             ("1", "400", MODE_CUSTOM),
@@ -278,8 +280,8 @@ class TestControllerState:
         assert controller.mode is None
 
     def test_protected_values_win_over_device_data(self, coord, controller) -> None:
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
-        coord._protected[ENABLE] = 0
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
+        coord._protected[ENABLE] = 1
         coord._protected[VALUE] = 0
         assert controller.mode == MODE_ZERO_EXPORT
 
@@ -288,15 +290,15 @@ class TestControllerState:
         assert controller.power == 400
 
     def test_power_defaults_to_min_value(self, coord, controller) -> None:
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         assert controller.power == 100
 
     def test_power_remembers_last_custom_value(self, coord, controller) -> None:
         coord.data = {ENABLE: 1, VALUE: 400}
         assert controller.power == 400
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         assert controller.power == 400
-        coord.data = {ENABLE: 0, VALUE: 0}
+        coord.data = {ENABLE: 1, VALUE: 0}
         assert controller.power == 400
 
     def test_out_of_range_device_limit_is_shown_but_not_remembered(
@@ -306,7 +308,7 @@ class TestControllerState:
         coord.data = {ENABLE: 1, VALUE: 65535}
         assert controller.mode == MODE_CUSTOM
         assert controller.power == 65535
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         assert controller.power == 100
 
     def test_remember_power_without_overwrite(self, controller) -> None:
@@ -318,41 +320,54 @@ class TestControllerState:
 
 
 class TestControllerApply:
-    async def test_unlimited_writes_limit_then_enable(self, coord, controller) -> None:
-        coord.data = {ENABLE: 0, VALUE: 0}
+    async def test_unlimited_writes_enable_then_limit(self, coord, controller) -> None:
+        coord.data = {ENABLE: 1, VALUE: 0}
         assert await controller.async_apply(MODE_UNLIMITED)
-        assert _writes(coord) == [(10075, UNLIMITED, "INT32"), (10074, 1, "UINT16")]
+        assert _writes(coord) == [(10074, 0, "UINT16"), (10075, UNLIMITED, "INT32")]
         assert controller.mode == MODE_UNLIMITED
 
     async def test_zero_export_writes_enable_then_limit(
         self, coord, controller
     ) -> None:
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         assert await controller.async_apply(MODE_ZERO_EXPORT)
-        assert _writes(coord) == [(10074, 0, "UINT16"), (10075, 0, "INT32")]
+        assert _writes(coord) == [(10074, 1, "UINT16"), (10075, 0, "INT32")]
+        assert controller.mode == MODE_ZERO_EXPORT
+
+    @pytest.mark.parametrize("mode", [MODE_CUSTOM, MODE_ZERO_EXPORT])
+    async def test_no_unlimited_state_between_the_writes(
+        self, coord, controller, mode
+    ) -> None:
+        """The first write alone must already restrict the export."""
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
+        coord.write_register.side_effect = [
+            make_write_result(),
+            make_write_result(success=False),
+        ]
+        assert not await controller.async_apply(mode, 400)
         assert controller.mode == MODE_ZERO_EXPORT
 
     async def test_custom_writes_given_power(self, coord, controller) -> None:
-        coord.data = {ENABLE: 0, VALUE: 0}
+        coord.data = {ENABLE: 1, VALUE: 0}
         assert await controller.async_apply(MODE_CUSTOM, 400)
-        assert _writes(coord) == [(10075, 400, "INT32"), (10074, 1, "UINT16")]
+        assert _writes(coord) == [(10074, 1, "UINT16"), (10075, 400, "INT32")]
         assert controller.mode == MODE_CUSTOM
         assert controller.power == 400
 
     async def test_custom_without_power_uses_remembered_value(
         self, coord, controller
     ) -> None:
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         controller.remember_power(800)
         assert await controller.async_apply(MODE_CUSTOM)
-        assert _writes(coord)[0] == (10075, 800, "INT32")
+        assert _writes(coord)[1] == (10075, 800, "INT32")
 
     async def test_custom_without_any_known_power_uses_min_value(
         self, coord, controller
     ) -> None:
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         assert await controller.async_apply(MODE_CUSTOM)
-        assert _writes(coord)[0] == (10075, 100, "INT32")
+        assert _writes(coord)[1] == (10075, 100, "INT32")
 
     async def test_success_protects_both_values_and_refreshes(
         self, coord, controller
@@ -362,12 +377,12 @@ class TestControllerApply:
         coord.async_update_listeners.assert_called_once()
 
     async def test_first_write_failure_skips_second(self, coord, controller) -> None:
-        coord.data = {ENABLE: 0, VALUE: 0}
+        coord.data = {ENABLE: 1, VALUE: 0}
         coord.write_register.return_value = make_write_result(
             success=False, error_reason="Illegal Data Value"
         )
         assert not await controller.async_apply(MODE_CUSTOM, 400)
-        assert _writes(coord) == [(10075, 400, "INT32")]
+        assert _writes(coord) == [(10074, 1, "UINT16")]
         assert coord._protected == {}
         assert controller.mode == MODE_ZERO_EXPORT
         coord.async_update_listeners.assert_called_once()
@@ -384,14 +399,14 @@ class TestControllerApply:
     async def test_second_write_failure_keeps_first_value(
         self, coord, controller
     ) -> None:
-        """Limit written, enable rejected: the display follows the device."""
-        coord.data = {ENABLE: 0, VALUE: 0}
+        """Limit activated, value rejected: the display follows the device."""
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         coord.write_register.side_effect = [
             make_write_result(),
             make_write_result(success=False),
         ]
         assert not await controller.async_apply(MODE_CUSTOM, 400)
-        assert coord._protected == {VALUE: 400}
+        assert coord._protected == {ENABLE: 1}
         assert controller.mode == MODE_ZERO_EXPORT
         # A failed attempt does not change what "custom" will write next time.
         coord._protected.clear()
@@ -425,9 +440,9 @@ class TestSelect:
     @pytest.mark.parametrize(
         ("data", "expected"),
         [
-            ({ENABLE: 1, VALUE: UNLIMITED}, MODE_UNLIMITED),
+            ({ENABLE: 0, VALUE: UNLIMITED}, MODE_UNLIMITED),
             ({ENABLE: 1, VALUE: 400}, MODE_CUSTOM),
-            ({ENABLE: 0, VALUE: 0}, MODE_ZERO_EXPORT),
+            ({ENABLE: 1, VALUE: 0}, MODE_ZERO_EXPORT),
             ({}, None),
         ],
     )
@@ -443,9 +458,9 @@ class TestSelect:
     @pytest.mark.parametrize(
         ("option", "expected_writes"),
         [
-            (MODE_UNLIMITED, [(10075, UNLIMITED, "INT32"), (10074, 1, "UINT16")]),
-            (MODE_CUSTOM, [(10075, 400, "INT32"), (10074, 1, "UINT16")]),
-            (MODE_ZERO_EXPORT, [(10074, 0, "UINT16"), (10075, 0, "INT32")]),
+            (MODE_UNLIMITED, [(10074, 0, "UINT16"), (10075, UNLIMITED, "INT32")]),
+            (MODE_CUSTOM, [(10074, 1, "UINT16"), (10075, 400, "INT32")]),
+            (MODE_ZERO_EXPORT, [(10074, 1, "UINT16"), (10075, 0, "INT32")]),
         ],
     )
     async def test_select_option_writes_app_combination(
@@ -504,7 +519,7 @@ class TestNumber:
         coord.data = {ENABLE: 1, VALUE: 400}
         entity = _make_number(coord, controller)
         assert entity.native_value == 400
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         assert entity.native_value == 400
 
     def test_none_when_unavailable(self, coord, controller) -> None:
@@ -514,10 +529,10 @@ class TestNumber:
     async def test_set_value_writes_limit_and_activates_it(
         self, coord, controller
     ) -> None:
-        coord.data = {ENABLE: 0, VALUE: 0}
+        coord.data = {ENABLE: 1, VALUE: 0}
         entity = _make_number(coord, controller)
         await entity.async_set_native_value(600.0)
-        assert _writes(coord) == [(10075, 600, "INT32"), (10074, 1, "UINT16")]
+        assert _writes(coord) == [(10074, 1, "UINT16"), (10075, 600, "INT32")]
         assert entity.native_value == 600
         assert controller.mode == MODE_CUSTOM
         message = coord.hass.services.async_call.await_args.args[2]["message"]
@@ -534,7 +549,7 @@ class TestNumber:
         assert entity.native_value == 400
 
     async def test_restores_last_custom_limit(self, hass, coord, controller) -> None:
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         entity = _make_number(coord, controller)
         entity.hass = hass
         entity.async_get_last_number_data = AsyncMock(
@@ -558,7 +573,7 @@ class TestNumber:
 
     @pytest.mark.parametrize("last", [None, SimpleNamespace(native_value=None)])
     async def test_nothing_to_restore(self, hass, coord, controller, last) -> None:
-        coord.data = {ENABLE: 1, VALUE: UNLIMITED}
+        coord.data = {ENABLE: 0, VALUE: UNLIMITED}
         entity = _make_number(coord, controller)
         entity.hass = hass
         entity.async_get_last_number_data = AsyncMock(return_value=last)

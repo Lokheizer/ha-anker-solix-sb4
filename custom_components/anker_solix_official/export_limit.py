@@ -11,13 +11,17 @@ points into the three states the Anker app offers for "export limitation":
       max_value: 10000
       step: 1
 
-Register combinations, as written by the app (verified on a Solarbank 4 E5000
-Pro; the enable register is effectively "export allowed", not "limit active"):
+Register combinations, as written by the app (measured on a Solarbank 4 E5000
+Pro with firmware 1.0.4.11, December 2026):
 
     mode         enable  value
-    unlimited    1       unlimited_value (-1, i.e. 0xFFFF 0xFFFF as INT32)
+    unlimited    0       unlimited_value (-1, i.e. 0xFFFF 0xFFFF as INT32)
     custom       1       limit in W
-    zero_export  0       0
+    zero_export  1       0
+
+The enable register means "limit active". Older firmware (November 2026) used
+it the other way round (unlimited = 1/-1, zero export = 0/0) and is not
+supported: the two meanings contradict each other.
 
 Two entities are created: a select with the three modes and a number with the
 custom limit. Every change writes both registers, ordered so that the state in
@@ -161,14 +165,15 @@ def resolve_mode(enable: Any, value: Any, unlimited_value: int) -> str | None:
     if enable_int is None:
         return None
     if enable_int == 0:
-        return MODE_ZERO_EXPORT
+        return MODE_UNLIMITED
     value_int = _to_int(value)
     if value_int is None:
         return None
-    if value_int == unlimited_value:
-        return MODE_UNLIMITED
+    if value_int in (0, unlimited_value):
+        # An active limit without a value: the app shows 1/-1 as zero export.
+        return MODE_ZERO_EXPORT
     if value_int < 0:
-        # Not a limit and not the known "unlimited" marker: do not guess.
+        # Not a limit and not the known marker: do not guess.
         return None
     return MODE_CUSTOM
 
@@ -230,18 +235,17 @@ class ExportLimitController:
     def _writes_for(self, mode: str, power: int) -> list[tuple[str, int, str, int]]:
         """Return (key, address, data_type, value) writes for a mode, in order."""
         cfg = self.config
-        if mode == MODE_ZERO_EXPORT:
-            # Close first: block the export, then clear the limit.
-            return [
-                (cfg.enable_key, cfg.enable_address, cfg.enable_data_type, 0),
-                (cfg.value_key, cfg.value_address, cfg.value_data_type, 0),
-            ]
-        limit = cfg.unlimited_value if mode == MODE_UNLIMITED else power
-        # Limit first: coming from zero export, the export is only released once
-        # the new limit is in place.
+        enable = 0 if mode == MODE_UNLIMITED else 1
+        limit = {MODE_UNLIMITED: cfg.unlimited_value, MODE_ZERO_EXPORT: 0}.get(
+            mode, power
+        )
+        # Enable register first: an active limit without a new value still has
+        # the old one or none (zero export), so it is never more permissive than
+        # before. A limit written first could be reset when the limitation is
+        # switched on (upstream: "once enabled, the limit defaults to 0 W").
         return [
+            (cfg.enable_key, cfg.enable_address, cfg.enable_data_type, enable),
             (cfg.value_key, cfg.value_address, cfg.value_data_type, limit),
-            (cfg.enable_key, cfg.enable_address, cfg.enable_data_type, 1),
         ]
 
     async def async_apply(self, mode: str, power: int | None = None) -> bool:

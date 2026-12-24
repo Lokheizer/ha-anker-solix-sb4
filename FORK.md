@@ -13,7 +13,7 @@ erstellt; neue Upstream-Versionen werden regelmäßig in den Fork übernommen.
 | SB4: Sensoren „Verfügbare Ladeleistung“ / „Verfügbare Entladeleistung“ | 1.0.0 | Die bereits gelesenen Register 10036 (Rechargeable Power) und 10038 (Dischargeable Power) stehen bei der Solarbank 4 E5000 Pro als Sensoren (`max_charge_power`, `max_discharge_power`) zur Verfügung. |
 | SB4: Sensoren „Kraftwerksstatus“ und „Batteriegesundheit“ (SOH) | 1.0.0 | Zusätzliche Datenpunkte der Anlagen-Übersicht für die Solarbank 4 E5000 Pro: Register 10000 (Plant Status, `power_station_status`) und 10015 (SOH, `battery_soh`). Dafür kann eine Geräte-Config mit `device_class: none` die aus der Einheit abgeleitete Geräteklasse entfernen. Die Register 10022 / 10024 (Total Battery Charge / Discharge Energy) liefern auf der SB4 dieselben Werte wie die vorhandenen Zähler aus 10262 / 10264 und werden deshalb nicht zusätzlich angeboten. |
 | MPPT-Leistungen PV1–PV4 (SB4 E5000 Pro) | 1.0.0 | Vier Sensoren „PV1…PV4-Leistung“ in W. PV1–3 = Spannung × Strom (Register 10167–10172). PV4 hat auf der SB4 keine eigenen Register und wird berechnet: Solarleistung (Register 10002) − PV1 − PV2 − PV3. |
-| SB4: Exportbegrenzung | 1.0.0 | Auswahl „Exportbegrenzung“ (Unbegrenzt / Anpassen / Null-Export, wie in der Anker-App) und Zahlenwert „Exportlimit“ (100–10000 W) für die Solarbank 4 E5000 Pro, über die Register 10074 und 10075/10076. |
+| SB4: Exportbegrenzung | 1.0.0 | Auswahl „Exportbegrenzung“ (Unbegrenzt / Anpassen / Null-Export, wie in der Anker-App) und Zahlenwert „Exportlimit“ (100–10000 W) für die Solarbank 4 E5000 Pro, über die Register 10074 und 10075/10076. Benötigt die SB4-Firmware 1.0.4.11 (siehe unten). |
 | SB4: Netzspannung, Netzstrom, Netzfrequenz | 1.0.0 | Drei Sensoren für den Netzanschluss der Solarbank 4 E5000 Pro: „Netzspannung“ (Register 10199, V), „Netzstrom“ (Register 10205, A, vorzeichenbehaftet) und „Netzfrequenz“ (Register 10213, Hz). |
 | SB4: Sensor „Heizleistung“ | 1.1.0 | Berechnete Leistung in W, die ins Gerät hinein-, aber nicht wieder herausfließt (Heizung und Wandlungsverluste): Solarleistung (Register 10002) + Batterieleistung (Register 10008) − AC-Wirkleistung (Register 10006, inkl. Offgrid-Steckdose). |
 | SB4: Sensor „Offgrid-Leistung“ | 1.1.0 | Wirkleistung der Offgrid-Steckdose der Solarbank 4 E5000 Pro in W (Register 10233/10234, positiv = Abgabe). Am Gerät mit einem Shelly an der Steckdose bestätigt. Reiner Anzeigesensor: Die Leistung ist bereits in der AC-Wirkleistung (Register 10006) enthalten. |
@@ -22,19 +22,24 @@ erstellt; neue Upstream-Versionen werden regelmäßig in den Fork übernommen.
 
 ### Exportbegrenzung
 
-Die Register verhalten sich an der SB4 anders, als die Namen in der Anker-Modbus-Doku
-V1.0.0 nahelegen. Register 10074 („Export Power Limitation Enable“) ist faktisch
-„Export erlaubt“. Die Anker-App setzt diese Kombinationen (am Gerät gemessen, November 2026):
+Register 10074 („Export Power Limitation Enable“) bedeutet „Begrenzung aktiv“. Die
+Anker-App setzt diese Kombinationen (am Gerät gemessen, Firmware **1.0.4.11**, Dezember 2026):
 
 | Modus | 10074 | 10075/10076 (INT32, W) |
 |-------|-------|------------------------|
-| Unbegrenzt | 1 | -1 (`0xFFFF 0xFFFF`) |
+| Unbegrenzt | 0 | -1 (`0xFFFF 0xFFFF`) |
 | Anpassen | 1 | Limit in W |
-| Null-Export | 0 | 0 |
+| Null-Export | 1 | 0 |
+
+> **Achtung, Firmware:** Eine ältere Firmware (Messung November 2026) verwendete Register
+> 10074 umgekehrt (Unbegrenzt = 1 / -1, Null-Export = 0 / 0). Fork-Versionen bis 1.2.0
+> passen nur zu dieser alten Firmware, neuere nur zur neuen. Bei falscher Kombination sind
+> „Unbegrenzt“ und „Null-Export“ **vertauscht**. Ab welcher Firmware genau die neue
+> Bedeutung gilt, ist nicht bekannt; nach einem Firmware-Update den Modus in der App prüfen.
 
 - Die Auswahl „Exportbegrenzung“ schreibt immer **beide** Register in genau dieser
-  Kombination. Reihenfolge: bei „Null-Export“ erst 10074, dann 10075; sonst erst das
-  Limit, dann 10074. So ist der Zwischenzustand nie offener als Start und Ziel.
+  Kombination, erst 10074, dann das Limit. So ist der Zwischenzustand nie offener als
+  Start und Ziel.
 - **Ein neuer Wert in „Exportlimit“ aktiviert die Begrenzung**: Er wird geschrieben und
   der Modus wechselt auf „Anpassen“, auch aus „Unbegrenzt“ oder „Null-Export“ heraus.
 - Außerhalb von „Anpassen“ steht im Gerät kein Limit. „Exportlimit“ zeigt dann den

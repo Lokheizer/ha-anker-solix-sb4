@@ -193,7 +193,7 @@ read_quantities:
   # displayed directly). They feed the calculated heating_power sensor in
   # derived_quantities below. Both sit inside the 10000-10050 batch range.
   # active_power: positive = AC output, negative = charging from the grid
-  # (ac_grid_output_power / 10208 reports the amount without direction).
+  # (the ac_grid_output_power sensor / 10208 only shows the output part).
   # Includes the off-grid socket (device test November 2026).
   active_power:
     translation_key: "active_power"

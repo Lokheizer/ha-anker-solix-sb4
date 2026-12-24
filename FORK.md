@@ -67,8 +67,8 @@ V1.0.0 nahelegen. Register 10074 („Export Power Limitation Enable“) ist fakt
   abgezogen (negativ).
 - AC-Wirkleistung mit Vorzeichen: Abgabe ins Haus wird abgezogen (positiv), Netzladung
   zählt als Quelle (negativ). Der Sensor „AC-Ausgang“ (Register 10208) eignet sich dafür
-  nicht: Er zeigte beim Netzladen einen positiven Wert, und seit Upstream 1.6.0 werden
-  negative Werte dort zu 0.
+  nicht: Das Register hat zwar ein Vorzeichen, der Sensor zeigt seit Upstream 1.6.0 aber
+  nur die Abgabe und beim Netzladen 0 W (Gerätetest Dezember 2026).
 - Die AC-Wirkleistung (10006) **enthält die Offgrid-Steckdose** (Gerätetest November 2026:
   mit einem zusätzlichen Abzug der Offgrid-Leistung fiel die Heizleistung unter Last um genau
   diese Last). Eine Last an der Offgrid-Steckdose ist damit schon berücksichtigt und wird
@@ -120,7 +120,7 @@ Solarbank 4 E5000 Pro geprüft (Gerätetest November 2026) und bewusst **nicht**
 
 | Register | Doku-Name | Befund am Gerät |
 |----------|-----------|-----------------|
-| 10006 | Active Power | Gleicher Betrag wie der vorhandene Sensor `ac_grid_output_power` (Register 10208), aber mit Vorzeichen: negativ beim Netzladen. Enthält auch die Leistung der Offgrid-Steckdose. Kein eigener Sensor; wird intern (`active_power`) für die Heizleistung verwendet. |
+| 10006 | Active Power | Mit Vorzeichen: negativ beim Netzladen. Enthält auch die Leistung der Offgrid-Steckdose. Der vorhandene Sensor `ac_grid_output_power` (Register 10208) zeigt dagegen seit Upstream 1.6.0 nur die Abgabe, beim Netzladen 0 W. Kein eigener Sensor; wird intern (`active_power`) für die Heizleistung verwendet. |
 | 10022 / 10024 | Total Battery Charge / Discharge Energy | Identisch mit den vorhandenen Zählern aus 10262 / 10264. |
 | 10040 / 10041 | Number of PCS / Number of Available PCS | Liefern 257 (`0x0101`) und 4865 (`0x1301`), offenbar byteweise gepackte Werte unklarer Bedeutung. Passt nicht zur Doku; die SB4 ist dort nicht als unterstütztes Gerät gelistet. |
 

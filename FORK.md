@@ -230,7 +230,9 @@ Der Workflow läuft wöchentlich (montags) und kann jederzeit manuell unter
      (`version`, `documentation`, `issue_tracker`, `codeowners`) wiederherstellen
      (`.github/scripts/resolve_manifest.py`),
    - **mit Konflikt:** der reine Upstream-Stand wird als `upstream-sync` gepusht,
-     der PR zeigt die Konflikte an (lokal auflösen, siehe unten),
+     der PR zeigt die Konflikte an (lokal auflösen, siehe unten). Hat Upstream selbst
+     keine Workflow-Dateien geändert, behält der Branch die Workflow-Dateien des Forks,
+     weil GitHub den Push sonst ablehnt,
 4. öffnet (bzw. aktualisiert) einen PR `upstream-sync → main` **in diesem Repo**,
 5. startet Tests und Hassfest für den Branch.
 

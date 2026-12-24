@@ -38,12 +38,6 @@
     }
   },
   "exceptions": {
-    "charge_power_too_low": {
-      "message": "La puissance de charge disponible de l'appareil n'est que de {power} W (minimum requis : 100 W), la puissance de charge ne peut donc pas être réglée. Veuillez vérifier l'appareil."
-    },
-    "discharge_power_too_low": {
-      "message": "La puissance de décharge disponible de l'appareil n'est que de {power}W (minimum requis : 100W), impossible de régler la puissance de décharge, veuillez vérifier l'appareil."
-    },
     "soc_must_be_greater_than": {
       "message": "La valeur {entity} de {value}% doit être supérieure à {target} ({target_value}%). Veuillez ajuster les réglages."
     },
@@ -156,12 +150,12 @@
         "name": "Autonomie de la batterie"
       },
       "power_station_status": {
-        "name": "État de la centrale",
+        "name": "Statut",
         "state": {
           "unknown": "Inconnu",
           "grid_tied": "Connecté au réseau",
           "off_grid": "Hors réseau",
-          "standby": "Veille",
+          "standby": "En veille",
           "fault": "Défaut"
         }
       },
@@ -202,6 +196,15 @@
       },
       "meter_sw_version": {
         "name": "Version du firmware"
+      },
+      "total_active_power": {
+        "name": "Puissance active totale"
+      },
+      "grid_import_energy": {
+        "name": "Énergie importée du réseau"
+      },
+      "grid_export_energy": {
+        "name": "Énergie exportée vers le réseau"
       },
       "primary_total_active_power": {
         "name": "Puissance active totale du CT principal"
@@ -361,6 +364,13 @@
         "state": {
           "charge": "Puissance de charge réseau-batterie",
           "discharge": "Puissance de sortie du port réseau"
+        }
+      },
+      "battery_power_direction_inverter": {
+        "name": "Flux de puissance",
+        "state": {
+          "charge": "Puissance de charge de l'onduleur",
+          "discharge": "Puissance de décharge de l'onduleur"
         }
       },
       "export_power_control": {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from typing import Any
 
 from homeassistant.components.number import NumberEntity, NumberMode
@@ -154,39 +155,18 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
 
     @property
     def native_max_value(self) -> float:
-        """Return dynamic max value based on current charge/discharge direction."""
+        """Return the configured upper limit.
+
+        The limit is static on purpose. Deriving it from the device-reported
+        max charge/discharge power used to clamp the value to whatever the
+        battery could take right now, which made legitimate setpoints (for
+        example 2500 W to trigger battery heating while only ~1000 W of charge
+        power was available) impossible to enter. The device itself rejects
+        values it cannot honour, so the UI offers a fixed wide ceiling.
+        """
         # Fork: fixed charge/discharge limits, see setpoint_limits.py
-        if (fixed_max := fixed_direction_max(self._config, self.coordinator)) is not None:
+        if (fixed_max := fixed_direction_max(self._config, self._get_power_direction)) is not None:
             return fixed_max
-        if not self._max_charge_power_entity and not self._max_discharge_power_entity:
-            return self._config_max_value
-
-        direction_entity = self._config.get("direction_entity")
-        if not direction_entity:
-            return self._config_max_value
-
-        direction = self.coordinator.get_user_selection(direction_entity)
-        data = self.coordinator.data
-
-        if direction == "charge" and self._max_charge_power_entity and data:
-            raw = data.get(self._max_charge_power_entity)
-            if raw is not None:
-                try:
-                    val = abs(int(raw))
-                    if val > 0:
-                        return max(val, self._attr_native_min_value)
-                except (ValueError, TypeError):
-                    pass
-        elif direction == "discharge" and self._max_discharge_power_entity and data:
-            raw = data.get(self._max_discharge_power_entity)
-            if raw is not None:
-                try:
-                    val = abs(int(raw))
-                    if val > 0:
-                        return max(val, self._attr_native_min_value)
-                except (ValueError, TypeError):
-                    pass
-
         return self._config_max_value
 
     @property
@@ -253,9 +233,13 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
         if not condition_passed:
             return None
 
-        # Check user_selections first (for write_condition blocked values)
+        # Signed power controls use readback after the write-protection window,
+        # rather than retaining an old user input indefinitely.
+        readback_power = self._config.get("direction_entity") and not self._config.get(
+            "never_read_device", False
+        )
         user_value = self.coordinator.get_user_selection(self._entity_key)
-        if user_value is not None:
+        if user_value is not None and not readback_power:
             gain = self._config.get("gain", 1)
             if gain == 1:
                 return int(user_value)
@@ -326,6 +310,8 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
 
         try:
             numeric_value = float(value)
+            if readback_power and (isinstance(value, bool) or not math.isfinite(numeric_value)):
+                return None
 
             # Handle direction_entity mode: always show absolute value
             direction_entity = self._config.get("direction_entity")
@@ -350,7 +336,7 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
             if gain == 1:
                 return int(numeric_value)
             return numeric_value
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return None
 
     def _get_soc_entity_value(self, entity_key: str) -> float | None:
@@ -523,64 +509,6 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
 
         data_type = self._config.get("data_type", "UINT16")
 
-        direction_entity = self._config.get("direction_entity")
-        if direction_entity and (
-            self._max_charge_power_entity or self._max_discharge_power_entity
-        ):
-            direction = self.coordinator.get_user_selection(direction_entity)
-            data = self.coordinator.data
-            _LOGGER.debug(
-                "Power capacity check | entity=%s, value=%s, direction=%s, "
-                "has_data=%s, max_charge_entity=%s, max_discharge_entity=%s",
-                self._entity_key,
-                value,
-                direction,
-                data is not None and bool(data),
-                self._max_charge_power_entity,
-                self._max_discharge_power_entity,
-            )
-            if direction and data:
-                if direction == "charge" and self._max_charge_power_entity:
-                    raw = data.get(self._max_charge_power_entity)
-                    device_max = abs(int(raw)) if raw is not None else None
-                    _LOGGER.debug(
-                        "Charge capacity check | raw=%s, device_max=%s, min_value=%s, will_reject=%s",
-                        raw,
-                        device_max,
-                        self._attr_native_min_value,
-                        device_max is not None
-                        and device_max < self._attr_native_min_value,
-                    )
-                    if (
-                        device_max is not None
-                        and device_max < self._attr_native_min_value
-                    ):
-                        raise ServiceValidationError(
-                            translation_domain=DOMAIN,
-                            translation_key="charge_power_too_low",
-                            translation_placeholders={"power": str(device_max)},
-                        )
-                elif direction == "discharge" and self._max_discharge_power_entity:
-                    raw = data.get(self._max_discharge_power_entity)
-                    device_max = abs(int(raw)) if raw is not None else None
-                    _LOGGER.debug(
-                        "Discharge capacity check | raw=%s, device_max=%s, min_value=%s, will_reject=%s",
-                        raw,
-                        device_max,
-                        self._attr_native_min_value,
-                        device_max is not None
-                        and device_max < self._attr_native_min_value,
-                    )
-                    if (
-                        device_max is not None
-                        and device_max < self._attr_native_min_value
-                    ):
-                        raise ServiceValidationError(
-                            translation_domain=DOMAIN,
-                            translation_key="discharge_power_too_low",
-                            translation_placeholders={"power": str(device_max)},
-                        )
-
         soc_validation = self._config.get("soc_validation")
         if soc_validation:
             try:
@@ -596,36 +524,11 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
             write_value = value * gain
 
         direction = None
+        direction_entity = self._config.get("direction_entity")
         if direction_entity:
-            # STRICT MODE: ONLY use user's explicit selection, NEVER fallback to device
-            direction = self.coordinator.get_user_selection(direction_entity)
-
-            if direction is None:
-                # User has NOT selected direction - REJECT the operation
-                _LOGGER.warning(
-                    "Battery charge/discharge direction not set! Please select direction first."
-                )
-                _LOGGER.warning(
-                    "Battery direction not set! Please select charge/discharge direction first."
-                )
-
-                # Log to HA logbook (visible on the frontend)
-                device_name = self.coordinator.device_name or "Anker Solix"
-                entity_name = self.name or self._entity_key
-                await self.hass.services.async_call(
-                    "logbook",
-                    "log",
-                    {
-                        "name": device_name,
-                        "message": f"Failed to set {entity_name}: please select charge/discharge direction first",
-                        "entity_id": self.entity_id,
-                        "domain": DOMAIN,
-                    },
-                    blocking=False,
-                )
-
-                # Abort write operation
-                return
+            # Resolve the direction from the same signed readback as the select,
+            # even when no select property has been evaluated since the last poll.
+            direction = self._get_power_direction(direction_entity)
 
             # Apply sign based on direction
             if direction == "charge":
@@ -706,6 +609,12 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
                     self.coordinator.set_write_protection(self._entity_key, value, 10.0)
                     # Clear user_selection so device value takes over after write protection expires
                     self.coordinator.clear_user_selection(self._entity_key)
+                    if direction_entity:
+                        # A confirmed zero setpoint is displayed as charge/0W.
+                        direction = "charge" if value == 0 else direction
+                        self.coordinator.set_user_selection(direction_entity, direction)
+                        self.coordinator.set_write_protection(direction_entity, direction, 10.0)
+                        self.coordinator.async_update_listeners()
 
                 # Handle mutual exclusion: set linked entity to 0
                 linked_entity = self._config.get("linked_entity")
@@ -876,7 +785,9 @@ class ModbusLocalDeviceNumber(AnkerSolixBaseEntity, NumberEntity):
         if gain != 1:
             attrs["gain"] = gain
 
-        # Add dynamic power limits for direction-dependent entities
+        # Expose the static ceiling and the device-reported capability for
+        # diagnostics. The capability values are informational only: they no
+        # longer constrain what the user is allowed to enter.
         if self._max_charge_power_entity or self._max_discharge_power_entity:
             attrs["min_power"] = int(self._attr_native_min_value)
             attrs["max_power"] = int(self.native_max_value)

@@ -41,6 +41,7 @@ batch_read_ranges:
     - 32768-32774
   holding:
     - 10060-10072
+    # Fork: registers of the export limitation (upstream dropped them in 1.6.0).
     - 10074-10081
     - 60000-60003
 
@@ -75,6 +76,21 @@ read_quantities:
     gain: 1
     count: 6
     icon: "mdi:information"
+
+  power_station_status:
+    translation_key: "power_station_status"
+    address: 10000
+    data_type: "UINT16"
+    unit: "/"
+    gain: 1
+    count: 1
+    icon: "mdi:information-outline"
+    value_mapping:
+      0: "unknown"  # Fork: keep the state of register value 0
+      1: "grid_tied"
+      2: "off_grid"
+      3: "standby"
+      4: "fault"
 
   # Battery related data points
   battery_soc:
@@ -177,7 +193,7 @@ read_quantities:
   # displayed directly). They feed the calculated heating_power sensor in
   # derived_quantities below. Both sit inside the 10000-10050 batch range.
   # active_power: positive = AC output, negative = charging from the grid
-  # (ac_grid_output_power / 10208 reports the amount without direction).
+  # (the ac_grid_output_power sensor / 10208 only shows the output part).
   # Includes the off-grid socket (device test November 2026).
   active_power:
     translation_key: "active_power"
@@ -255,6 +271,9 @@ read_quantities:
     icon: "mdi:transmission-tower-import"
     power_split_mode: "negative_only"
 
+  # AC Output - register 10208 is signed grid-tie port active power
+  # (positive = discharging, negative = charging). The plugin exposes it
+  # as AC Output, so negative (charging) values are clamped to 0.
   ac_grid_output_power:
     translation_key: "ac_grid_output_power"
     address: 10208
@@ -263,6 +282,7 @@ read_quantities:
     gain: 1
     count: 2
     icon: "mdi:transmission-tower-export"
+    power_split_mode: "positive_only"
 
   # Fork: active power of the off-grid socket, positive = output to the socket.
   # Address taken from the HA-Anker-Solix-Extras integration, confirmed on the
@@ -380,21 +400,6 @@ read_quantities:
     icon: "mdi:battery-arrow-down-outline"
 
   # Fork: plant summary data points (Anker SOLIX Modbus Protocol V1.0.0)
-  power_station_status:
-    translation_key: "power_station_status"
-    address: 10000
-    data_type: "UINT16"
-    unit: "/"
-    gain: 1
-    count: 1
-    icon: "mdi:transmission-tower"
-    value_mapping:
-      0: "unknown"
-      1: "grid_tied"
-      2: "off_grid"
-      3: "standby"
-      4: "fault"
-
   # SOH is a percentage but not a charge level: drop the unit-inferred
   # "battery" device class.
   battery_soh:
@@ -564,13 +569,13 @@ control_items:
     data_type_category: "control"
     display_type: "input"
     min_value: 0
-    max_value: 10000
+    max_value: 99999
     step: 1
     direction_entity: "battery_power_direction"
     max_charge_power_entity: "max_charge_power"
     max_discharge_power_entity: "max_discharge_power"
     # Fork: fixed upper limit per direction instead of the currently available
-    # power (the two entities above now only feed the attributes). Battery
+    # power (the two entities above only feed the attributes). Battery
     # heating only starts when more charge power is requested than is
     # available (upstream issue #172). SB4 E5000 Pro: 3600 W / 2500 W.
     direction_max_values:
@@ -578,8 +583,7 @@ control_items:
       discharge: 2500
     visibility_entity: "operating_mode"
     visibility_value: 3
-    never_read_device: true  # NEVER read from device, only show user's input
-    default_value: 0  # Default value when user hasn't set anything (must >= min_value)
+    # Display the magnitude of the signed 10071/10072 setpoint from each poll.
 
   charging_limit_soc:
     translation_key: "charging_limit_soc"

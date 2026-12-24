@@ -1,11 +1,11 @@
 """Fixed charge/discharge limits for a direction-dependent power setpoint (fork).
 
-Upstream limits the battery power setpoint to the power that is currently
-available (``max_charge_power_entity`` / ``max_discharge_power_entity``). The
-battery heating, however, only starts when more charge power is requested
-than is available, so with that limit it never starts (upstream issue #172).
+The battery heating only starts when more charge power is requested than is
+currently available (upstream issue #172). Up to 1.5.1 upstream limited the
+setpoint to the available power; since 1.6.0 it allows any value up to the
+wide ``max_value`` and leaves the rest to the device.
 
-A device YAML can replace the dynamic limit with a fixed one per direction:
+A device YAML can set the real limit of the device per direction instead:
 
     battery_power_setpoint:
       direction_entity: "battery_power_direction"
@@ -19,6 +19,7 @@ Without ``direction_max_values`` the upstream behaviour is unchanged.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,9 +42,13 @@ def _valid_limits(config: dict[str, Any]) -> dict[str, float]:
     return limits
 
 
-def fixed_direction_max(config: dict[str, Any], coordinator: Any) -> float | None:
-    """Return the fixed upper limit for the selected direction.
+def fixed_direction_max(
+    config: dict[str, Any], get_direction: Callable[[str], str | None]
+) -> float | None:
+    """Return the fixed upper limit for the current direction.
 
+    ``get_direction`` resolves the key of the direction entity to "charge" or
+    "discharge"; it must be the lookup that also decides the written sign.
     Returns None if the entity has no valid ``direction_max_values``; the
     caller then keeps its own (upstream) logic. Without a known direction the
     largest configured limit applies. The result is never below ``min_value``.
@@ -55,7 +60,7 @@ def fixed_direction_max(config: dict[str, Any], coordinator: Any) -> float | Non
     direction = None
     direction_entity = config.get("direction_entity")
     if direction_entity:
-        direction = coordinator.get_user_selection(direction_entity)
+        direction = get_direction(direction_entity)
 
     limit = limits.get(direction, max(limits.values()))
     return max(limit, config.get("min_value", 0))

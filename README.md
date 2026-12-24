@@ -38,6 +38,8 @@ This integration is built for select Anker Solix products, designed to take full
 | Anker SOLIX XE | All Firmware Versions |
 | Anker SOLIX Solarbank 4 E5000 Pro | All Firmware Versions |
 | Anker SOLIX Smart Meter Gen 2 | All Firmware Versions |
+| Anker SOLIX P1 Meter | Firmware 3.0.0.2+ |
+| Anker SOLIX Power Dock | Firmware 1.0.3.0+ |
 
 More Anker Solix devices are being added progressively. Stay tuned for updates.
 
@@ -139,10 +141,6 @@ Yes. You can add multiple Anker devices in Home Assistant, each configured and c
   - **Home Assistant**: Daily automation, control, and monitoring
 - Avoid modifying the same parameter on both platforms simultaneously, as this may cause conflicts
 
-**Q: Does the P1 Meter in the Netherlands support Home Assistant?**
-
-A: Since the Anker P1 Meter is designed as a plug-and-play meter reader (no electrician required for installation), it does not support the Modbus protocol. For Home Assistant integration, you can use third-party P1 meters such as the HomeWizard P1 or EcoTracker P1.
-
 **Q: How does low input power (e.g., below 100W) affect system operation?**
 
 A: The optimal operating range for the device's input power is generally above 100W. While the device can still operate at extremely low input power, the control accuracy for "power regulation" and "scheduling commands" may slightly decrease. (For example, if you set the discharge power to 50W, the actual output might fluctuate between 40W and 60W). This is a normal physical characteristic of electrical equipment. This deviation will automatically disappear as the input power increases.
@@ -172,6 +170,36 @@ A: This typically happens when the system triggers one of the following mechanis
 These are the core backup protection and battery maintenance strategies of the Anker energy storage system. They have the highest priority and will override any third-party control commands (such as Home Assistant). Once triggered, the system forces a halt to the current discharge plan and charges the battery at full power to ensure sufficient backup energy or to recalibrate battery accuracy.
 
 **Solution:** If you prefer Home Assistant to take full control of the charging and discharging strategies without any automatic system intervention, please go to the Anker App and manually disable "Backup Reserve (SOC)", "SOC Calibration", "Fast Charging", and "Storm Guard".
+
+**Q: Why might some device combinations not function properly when Home Assistant is used in offline mode?**
+
+A: The Home Assistant offline-mode fix requires firmware support for offline operation across all devices within the system. If only part of a device combination supports offline mode while other devices do not yet, Home Assistant may behave unexpectedly in offline scenarios for that setup.
+
+This is because the offline-mode fix relies on consistent local control and coordination logic across all devices in the system. Support on one device alone does not mean the entire setup is fully ready for offline operation. As firmware development and release timelines differ by product, support may become available earlier for Max AC, 4 E5000 Pro, and Power Dock, while Solarbank E1600 and E2700 support may follow later. We are working to complete offline-mode optimization across the full product lineup as quickly as possible.
+
+**Q: Why is there a discrepancy between the battery's reported charge/discharge energy and the actual AC (grid/home load) energy?**
+
+A: This is a normal physical phenomenon. While theoretical energy is often roughly estimated as "AC power × time," the battery management system (BMS) records the actual physical energy transferred. The discrepancy is primarily caused by AC/DC conversion losses, device standby consumption, and sampling errors (note: standby consumption stacks up when multiple devices are connected in parallel).
+
+This fixed operational overhead exists during both charging and discharging. The lower the operating power, the higher the proportion of this fixed overhead, making the deviation more noticeable. Therefore, during energy transfer:
+
+- When discharging: The actual energy drawn from the battery will exceed the AC output.
+- When charging: The AC grid must supply more energy to achieve the battery's actual charged amount.
+
+**Q: How do I add a Power Dock to Home Assistant?**
+
+A: Adding a Power Dock to HA is straightforward — follow these steps:
+
+1. **Update the firmware**: Make sure your Power Dock firmware is updated to the latest version.
+2. **Get the IP and add it to HA**: In the Anker App, go to the Power Dock's "Home Setup" page and enable Modbus TCP. Copy the IP address shown on that page and enter it in the integration's configuration in Home Assistant to complete the setup.
+3. **Devices that join HA together with the Power Dock**: The Power Dock acts as the central gateway of the whole system, and the devices paired with it are synced to HA as one system.
+
+   Main devices supported for system sync: Solarbank 4, Max, Max AC (can be added together once they form a system with the Power Dock).
+
+   Devices that do not support HA on their own, but can be added through the Power Dock as a proxy:
+   - Anker SOLIX Solarbank E1600
+   - Anker SOLIX Solarbank 2 E1600 Pro / Plus / AC
+   - Anker SOLIX Solarbank 3 E2700 Pro
 
 For more instructions on using Home Assistant and FAQs, please visit: https://anker-webview-eu.anker.com/home-assistant
 

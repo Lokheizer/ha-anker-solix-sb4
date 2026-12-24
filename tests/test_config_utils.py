@@ -1,8 +1,10 @@
 """Unit tests for config_utils: range parsing and device config assembly."""
 
+import hashlib
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 from custom_components.anker_solix_official.config_utils import (
     _parse_batch_ranges,
@@ -456,3 +458,184 @@ class TestShippedPowerFactorClasses:
             dp = data_points[key]
             assert dp.get("device_class") == "power_factor", key
             assert dp.get("state_class") == "measurement", key
+
+
+@pytest.mark.parametrize("profile", sorted(CONFIG_DIR.glob("*.yaml")), ids=lambda p: p.stem[:8])
+def test_should_not_expose_export_limit_controls_in_shipped_profiles(profile: Path) -> None:
+    # Arrange
+    config = yaml.safe_load(profile.read_text(encoding="utf-8"))
+
+    # Act
+    data_points, _ = parse_device_configuration(config)
+
+    # Assert
+    assert "export_limit" not in data_points
+    if "export_limit" in config:
+        # Fork: export_limit.py reads this raw register, it is not a control.
+        assert data_points["export_limit_value"]["internal"] is True
+        return
+    assert "export_limit_value" not in data_points
+
+
+_PN_HASH_SALT = "anker_solix_ha_2024"
+
+
+def _pn_hash(pn: str) -> str:
+    return hashlib.sha256((_PN_HASH_SALT + pn).encode()).hexdigest()
+
+
+P1_METER_CONFIG_PATH = CONFIG_DIR / f"{_pn_hash('AE1R0')}.yaml"
+
+P1_METER_DATA_POINTS = {
+    "meter_sn": (10702, "STRING", "/", 1, 10),
+    "meter_model": (10620, "STRING", "/", 1, 10),
+    "meter_sw_version": (10696, "VERSION", "/", 1, 2),
+    "total_active_power": (10644, "INT32", "W", 1, 2),
+    "grid_import_energy": (10656, "UINT32", "kWh", 10, 2),
+    "grid_export_energy": (10664, "UINT32", "kWh", 10, 2),
+}
+
+P1_METER_AE1X0_EQUIVALENTS = {
+    "meter_sn": "meter_sn",
+    "meter_model": "meter_model",
+    "meter_sw_version": "meter_sw_version",
+    "total_active_power": "primary_total_active_power",
+    "grid_import_energy": "primary_total_forward_active_energy",
+    "grid_export_energy": "primary_total_reverse_active_energy",
+}
+
+
+def _load_p1_meter_config():
+    cfg = yaml.safe_load(P1_METER_CONFIG_PATH.read_text(encoding="utf-8"))
+    return cfg, *parse_device_configuration(cfg)
+
+
+class TestP1MeterAE1R0:
+    def test_config_file_name_is_salted_hash_of_pn(self) -> None:
+        assert P1_METER_CONFIG_PATH.exists()
+
+    def test_exposes_exactly_the_six_supported_registers(self) -> None:
+        _, data_points, _ = _load_p1_meter_config()
+        assert set(data_points) == set(P1_METER_DATA_POINTS)
+
+    def test_data_points_match_protocol_sheet(self) -> None:
+        _, data_points, _ = _load_p1_meter_config()
+        for key, expected in P1_METER_DATA_POINTS.items():
+            dp = data_points[key]
+            actual = (
+                dp["address"],
+                dp["data_type"],
+                dp["unit"],
+                dp["gain"],
+                dp["count"],
+            )
+            assert actual == expected, key
+
+    def test_registers_are_identical_to_the_ae1x0_meter(self) -> None:
+        _, p1_points, _ = _load_p1_meter_config()
+        ae1x0_points, _ = _load_meter_config()
+        fields = ("address", "data_type", "unit", "gain", "count")
+        for p1_key, ae1x0_key in P1_METER_AE1X0_EQUIVALENTS.items():
+            for field in fields:
+                assert p1_points[p1_key][field] == ae1x0_points[ae1x0_key][field], (
+                    p1_key,
+                    field,
+                )
+
+    def test_product_info_points_at_sn_and_model_registers(self) -> None:
+        cfg, data_points, _ = _load_p1_meter_config()
+        info = cfg["product_info"]
+        assert info["default_name"] == "Anker SOLIX P1 Meter"
+        assert info["sn_register_key"] in data_points
+        assert info["model_register_key"] in data_points
+        assert set(info["product_code_mapping"]) == {"E33N", "DMGU"}
+
+    def test_every_data_point_sits_inside_a_batch_range(self) -> None:
+        _, data_points, batch_ranges = _load_p1_meter_config()
+        for key, dp in data_points.items():
+            last = dp["address"] + dp["count"] - 1
+            assert any(
+                start <= dp["address"] and last <= end
+                for start, end, _ in batch_ranges
+            ), key
+
+    def test_batch_ranges_match_the_ae1x0_meter(self) -> None:
+        _, _, p1_ranges = _load_p1_meter_config()
+        _, ae1x0_ranges = _load_meter_config()
+        assert p1_ranges == ae1x0_ranges
+
+    def test_every_translation_key_exists_in_all_languages(self) -> None:
+        base = CONFIG_DIR.parent
+        lang_files = [base / "strings.json"] + [
+            base / "translations" / f"{code}.json" for code in ("en", "de", "fr", "nl")
+        ]
+        _, data_points, _ = _load_p1_meter_config()
+        for lang_file in lang_files:
+            names = json.loads(lang_file.read_text(encoding="utf-8"))["entity"][
+                "sensor"
+            ]
+            for key, dp in data_points.items():
+                assert dp.get("translation_key", key) in names, (lang_file.name, key)
+
+    def test_energy_registers_keep_unit_inferred_total_increasing(self) -> None:
+        _, data_points, _ = _load_p1_meter_config()
+        for key in ("grid_import_energy", "grid_export_energy"):
+            assert "state_class" not in data_points[key], key
+
+
+POWER_DOCK_CONFIG_PATH = CONFIG_DIR / f"{_pn_hash('AE100')}.yaml"
+MAX_AC_CONFIG_PATH = CONFIG_DIR / f"{_pn_hash('A17E2')}.yaml"
+POWER_DOCK_PRODUCT_CODES = {"DLSF", "DKL5", "DM4F"}
+
+
+def _load_config(path: Path):
+    cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return cfg, *parse_device_configuration(cfg)
+
+
+class TestPowerDockAE100:
+    def test_config_file_name_is_salted_hash_of_pn(self) -> None:
+        assert POWER_DOCK_CONFIG_PATH.exists()
+
+    def test_product_info_uses_power_dock_name_and_product_codes(self) -> None:
+        cfg, data_points, _ = _load_config(POWER_DOCK_CONFIG_PATH)
+        info = cfg["product_info"]
+        assert info["default_name"] == "Anker SOLIX Power Dock"
+        assert set(info["product_code_mapping"]) == POWER_DOCK_PRODUCT_CODES
+        assert set(info["product_code_mapping"].values()) == {"Anker SOLIX Power Dock"}
+        assert info["sn_register_key"] in data_points
+        assert info["model_register_key"] in data_points
+
+
+POWER_DOCK_CONFIG = (
+    CONFIG_DIR / "2d753aa1c824bbdaacd2f9609ca9df24ee18cc938ca1713102cb882b01a12f96.yaml"
+)
+
+
+class TestPowerDockDirectionLabels:
+    """Only the Power Dock labels the power direction select per inverter."""
+
+    def test_only_power_dock_uses_inverter_direction_labels(self) -> None:
+        for path in sorted(CONFIG_DIR.glob("*.yaml")):
+            cfg = yaml.safe_load(path.read_text(encoding="utf-8"))
+            data_points, _ = parse_device_configuration(cfg)
+            if "battery_power_direction" not in data_points:
+                continue
+            dp = data_points["battery_power_direction"]
+            expected = (
+                "battery_power_direction_inverter"
+                if path == POWER_DOCK_CONFIG
+                else "battery_power_direction"
+            )
+            assert dp["translation_key"] == expected, path.name
+            assert list(dp["options"].values()) == ["charge", "discharge"], path.name
+        base = CONFIG_DIR.parent
+        language_files = [base / "strings.json"] + [
+            base / "translations" / f"{code}.json" for code in ("en", "de", "fr", "nl")
+        ]
+        for lang_file in language_files:
+            select = json.loads(lang_file.read_text(encoding="utf-8"))["entity"][
+                "select"
+            ]
+            states = select["battery_power_direction_inverter"]["state"]
+            assert set(states) == {"charge", "discharge"}, lang_file.name

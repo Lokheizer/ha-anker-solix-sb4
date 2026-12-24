@@ -38,12 +38,6 @@
     }
   },
   "exceptions": {
-    "charge_power_too_low": {
-      "message": "Die verfügbare Ladeleistung des Geräts beträgt nur {power} W (Mindestanforderung: 100 W), daher kann die Ladeleistung nicht eingestellt werden. Bitte überprüfen Sie das Gerät."
-    },
-    "discharge_power_too_low": {
-      "message": "Die verfügbare Entladeleistung des Geräts beträgt nur {power}W (Mindestanforderung: 100W), die Entladeleistung kann nicht eingestellt werden, bitte überprüfen Sie das Gerät."
-    },
     "soc_must_be_greater_than": {
       "message": "Der {entity}-Wert von {value}% muss größer als {target} ({target_value}%) sein. Bitte passen Sie die Einstellungen an."
     },
@@ -156,13 +150,13 @@
         "name": "Akkukapazität"
       },
       "power_station_status": {
-        "name": "Kraftwerksstatus",
+        "name": "Status",
         "state": {
           "unknown": "Unbekannt",
-          "grid_tied": "Netzgekoppelter Betrieb",
-          "off_grid": "Netzunabhängiger Betrieb",
-          "standby": "Bereitschaft",
-          "fault": "Fehler"
+          "grid_tied": "Netzgekoppelt",
+          "off_grid": "Inselbetrieb",
+          "standby": "Standby",
+          "fault": "Störung"
         }
       },
       "max_charge_power": {
@@ -202,6 +196,15 @@
       },
       "meter_sw_version": {
         "name": "Firmware-Version"
+      },
+      "total_active_power": {
+        "name": "Gesamtwirkleistung"
+      },
+      "grid_import_energy": {
+        "name": "Netzbezug Energie"
+      },
+      "grid_export_energy": {
+        "name": "Netzeinspeisung Energie"
       },
       "primary_total_active_power": {
         "name": "Haupt-CT-Gesamtwirkleistung"
@@ -361,6 +364,13 @@
         "state": {
           "charge": "Netz-zu-Batterie-Ladeleistung",
           "discharge": "Netzport-Ausgangsleistung"
+        }
+      },
+      "battery_power_direction_inverter": {
+        "name": "Leistungsfluss",
+        "state": {
+          "charge": "Wechselrichter Ladeleistung",
+          "discharge": "Wechselrichter Entladeleistung"
         }
       },
       "export_power_control": {

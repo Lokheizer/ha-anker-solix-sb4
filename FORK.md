@@ -11,14 +11,14 @@ erstellt; neue Upstream-Versionen werden regelmäßig in den Fork übernommen.
 | Feature | Seit Version | Beschreibung |
 |---------|--------------|--------------|
 | SB4: Sensoren „Verfügbare Ladeleistung“ / „Verfügbare Entladeleistung“ | 1.0.0 | Die bereits gelesenen Register 10036 (Rechargeable Power) und 10038 (Dischargeable Power) stehen bei der Solarbank 4 E5000 Pro als Sensoren (`max_charge_power`, `max_discharge_power`) zur Verfügung. |
-| SB4: Sensoren „Kraftwerksstatus“ und „Batteriegesundheit“ (SOH) | 1.0.0 | Zusätzliche Datenpunkte der Anlagen-Übersicht für die Solarbank 4 E5000 Pro: Register 10000 (Plant Status, `power_station_status`) und 10015 (SOH, `battery_soh`). Dafür kann eine Geräte-Config mit `device_class: none` die aus der Einheit abgeleitete Geräteklasse entfernen. Die Register 10022 / 10024 (Total Battery Charge / Discharge Energy) liefern auf der SB4 dieselben Werte wie die vorhandenen Zähler aus 10262 / 10264 und werden deshalb nicht zusätzlich angeboten. |
+| SB4: Sensoren „Kraftwerksstatus“ und „Batteriegesundheit“ (SOH) | 1.0.0 | Zusätzliche Datenpunkte der Anlagen-Übersicht für die Solarbank 4 E5000 Pro: Register 10000 (Plant Status, `power_station_status`) und 10015 (SOH, `battery_soh`). `power_station_status` ist seit Upstream 1.6.0 auch offiziell enthalten und heißt dort „Status“; der Fork ergänzt nur noch den Zustand „Unbekannt“ (Wert 0). Dafür kann eine Geräte-Config mit `device_class: none` die aus der Einheit abgeleitete Geräteklasse entfernen. Die Register 10022 / 10024 (Total Battery Charge / Discharge Energy) liefern auf der SB4 dieselben Werte wie die vorhandenen Zähler aus 10262 / 10264 und werden deshalb nicht zusätzlich angeboten. |
 | MPPT-Leistungen PV1–PV4 (SB4 E5000 Pro) | 1.0.0 | Vier Sensoren „PV1…PV4-Leistung“ in W. PV1–3 = Spannung × Strom (Register 10167–10172). PV4 hat auf der SB4 keine eigenen Register und wird berechnet: Solarleistung (Register 10002) − PV1 − PV2 − PV3. |
 | SB4: Exportbegrenzung | 1.0.0 | Auswahl „Exportbegrenzung“ (Unbegrenzt / Anpassen / Null-Export, wie in der Anker-App) und Zahlenwert „Exportlimit“ (100–10000 W) für die Solarbank 4 E5000 Pro, über die Register 10074 und 10075/10076. |
 | SB4: Netzspannung, Netzstrom, Netzfrequenz | 1.0.0 | Drei Sensoren für den Netzanschluss der Solarbank 4 E5000 Pro: „Netzspannung“ (Register 10199, V), „Netzstrom“ (Register 10205, A, vorzeichenbehaftet) und „Netzfrequenz“ (Register 10213, Hz). |
 | SB4: Sensor „Heizleistung“ | 1.1.0 | Berechnete Leistung in W, die ins Gerät hinein-, aber nicht wieder herausfließt (Heizung und Wandlungsverluste): Solarleistung (Register 10002) + Batterieleistung (Register 10008) − AC-Wirkleistung (Register 10006, inkl. Offgrid-Steckdose). |
 | SB4: Sensor „Offgrid-Leistung“ | 1.1.0 | Wirkleistung der Offgrid-Steckdose der Solarbank 4 E5000 Pro in W (Register 10233/10234, positiv = Abgabe). Am Gerät mit einem Shelly an der Steckdose bestätigt. Reiner Anzeigesensor: Die Leistung ist bereits in der AC-Wirkleistung (Register 10006) enthalten. |
 | SB4: Sensor „Batterietemperatur“ | 1.2.0 | Batterietemperatur der Solarbank 4 E5000 Pro in °C (Register 10156, INT16, 0,1 °C, vorzeichenbehaftet). Die Adresse stammt aus der Integration [HA-Anker-Solix-Extras](https://github.com/MattCheetham/HA-Anker-Solix-Extras). Das Gerät liefert nur ganze Grad, die Anzeige ist deshalb ohne Nachkommastelle. Dafür kann eine Geräte-Config mit `display_precision` die aus `gain` abgeleitete Anzeigegenauigkeit überschreiben. |
-| SB4: feste Lade-/Entladegrenze für den Batterie-Sollwert | 1.2.0 | Der Sollwert „Batterieleistung“ (Drittanbieter-Steuerung, Register 10071) der Solarbank 4 E5000 Pro ist fest auf 3600 W beim Laden und 2500 W beim Entladen begrenzt statt auf die gerade verfügbare Leistung. Sonst startet die Batterieheizung nie. Vorgezogener Fix für [Upstream-Issue #172](https://github.com/anker-charging/ha-anker-solix-official/issues/172). |
+| SB4: feste Lade-/Entladegrenze für den Batterie-Sollwert | 1.2.0 | Der Sollwert „Batterieleistung“ (Drittanbieter-Steuerung, Register 10071) der Solarbank 4 E5000 Pro ist fest auf 3600 W beim Laden und 2500 W beim Entladen begrenzt. Eine Begrenzung auf die gerade verfügbare Leistung (Upstream bis 1.5.1) verhindert, dass die Batterieheizung startet ([Upstream-Issue #172](https://github.com/anker-charging/ha-anker-solix-official/issues/172)); Upstream erlaubt seit 1.6.0 pauschal bis 99999 W. |
 
 ### Exportbegrenzung
 
@@ -67,7 +67,8 @@ V1.0.0 nahelegen. Register 10074 („Export Power Limitation Enable“) ist fakt
   abgezogen (negativ).
 - AC-Wirkleistung mit Vorzeichen: Abgabe ins Haus wird abgezogen (positiv), Netzladung
   zählt als Quelle (negativ). Der Sensor „AC-Ausgang“ (Register 10208) eignet sich dafür
-  nicht, er zeigt beim Netzladen einen positiven Wert.
+  nicht: Das Register hat zwar ein Vorzeichen, der Sensor zeigt seit Upstream 1.6.0 aber
+  nur die Abgabe und beim Netzladen 0 W (Gerätetest Dezember 2026).
 - Die AC-Wirkleistung (10006) **enthält die Offgrid-Steckdose** (Gerätetest November 2026:
   mit einem zusätzlichen Abzug der Offgrid-Leistung fiel die Heizleistung unter Last um genau
   diese Last). Eine Last an der Offgrid-Steckdose ist damit schon berücksichtigt und wird
@@ -88,17 +89,18 @@ V1.0.0 nahelegen. Register 10074 („Export Power Limitation Enable“) ist fakt
 
 ### Feste Grenzen für den Batterie-Sollwert
 
-Die offizielle Integration begrenzt den Sollwert „Batterieleistung“ auf die gerade
-verfügbare Lade- bzw. Entladeleistung (Register 10036 / 10038). Die Batterieheizung
-startet aber nur, wenn **mehr** Ladeleistung angefordert wird, als gerade möglich ist.
-Mit dieser Grenze heizt die Batterie bei Kälte also nie. Anker hat das in
-[Upstream-Issue #172](https://github.com/anker-charging/ha-anker-solix-official/issues/172)
-bestätigt und will die dynamische Grenze durch eine feste ersetzen; der Fork übernimmt
-das vorab.
+Die Batterieheizung startet nur, wenn **mehr** Ladeleistung angefordert wird, als gerade
+möglich ist. Bis 1.5.1 begrenzte die offizielle Integration den Sollwert „Batterieleistung“
+auf die verfügbare Leistung (Register 10036 / 10038), die Batterie heizte bei Kälte also nie
+([Upstream-Issue #172](https://github.com/anker-charging/ha-anker-solix-official/issues/172)).
+Seit 1.6.0 gilt dort für alle Geräte pauschal 99999 W. Der Fork behält für die SB4 die
+tatsächlichen Grenzen des Geräts, damit HA unsinnige Werte ablehnt.
 
 - Grenzen der Solarbank 4 E5000 Pro: **3600 W Laden**, **2500 W Entladen**, je nach
-  gewählter Richtung. Ohne gewählte Richtung gilt die größere Grenze. Höhere Werte
-  lehnt HA ab („outside valid range“).
+  Richtung. Höhere Werte lehnt HA ab („outside valid range“).
+- Die Richtung folgt seit Upstream 1.6.0 dem Vorzeichen des Geräteregisters 10071; ein
+  Sollwert von 0 W gilt als „Laden“. Eine neu gewählte Richtung wird ohne Leistungswert
+  nur etwa 10 s gehalten. Automationen sollten den Wert daher direkt nach der Richtung setzen.
 - Ein Ladewert über der verfügbaren Ladeleistung ist gewollt: Das Gerät lädt mit dem,
   was möglich ist, und heizt bei Bedarf.
 - Die Attribute `max_charge_power` / `max_discharge_power` des Sollwerts zeigen weiter
@@ -106,11 +108,9 @@ das vorab.
 - Beim **Richtungswechsel** schreibt die Integration den letzten Sollwert ohne neue
   Prüfung mit dem neuen Vorzeichen (Upstream-Verhalten). Aus 3000 W Laden werden so
   3000 W Entladen; das Gerät begrenzt die Entladung selbst.
-- Andere Geräte (Solarbank Max, Max AC, XE) behalten die Upstream-Logik.
+- Andere Geräte (Solarbank Max, Max AC, XE) behalten die Upstream-Grenze.
 - Technik: Schlüssel `direction_max_values` am Sollwert in der Geräte-YAML,
   ausgewertet von `setpoint_limits.py` (Hook in `number.py` → `native_max_value`).
-  Wenn Upstream seinen Fix veröffentlicht, beim Upstream-Sync prüfen, ob der Hook noch
-  nötig ist.
 
 ### SB4: geprüfte, nicht übernommene Register
 
@@ -120,7 +120,7 @@ Solarbank 4 E5000 Pro geprüft (Gerätetest November 2026) und bewusst **nicht**
 
 | Register | Doku-Name | Befund am Gerät |
 |----------|-----------|-----------------|
-| 10006 | Active Power | Gleicher Betrag wie der vorhandene Sensor `ac_grid_output_power` (Register 10208), aber mit Vorzeichen: negativ beim Netzladen. Enthält auch die Leistung der Offgrid-Steckdose. Kein eigener Sensor; wird intern (`active_power`) für die Heizleistung verwendet. |
+| 10006 | Active Power | Mit Vorzeichen: negativ beim Netzladen. Enthält auch die Leistung der Offgrid-Steckdose. Der vorhandene Sensor `ac_grid_output_power` (Register 10208) zeigt dagegen seit Upstream 1.6.0 nur die Abgabe, beim Netzladen 0 W. Kein eigener Sensor; wird intern (`active_power`) für die Heizleistung verwendet. |
 | 10022 / 10024 | Total Battery Charge / Discharge Energy | Identisch mit den vorhandenen Zählern aus 10262 / 10264. |
 | 10040 / 10041 | Number of PCS / Number of Available PCS | Liefern 257 (`0x0101`) und 4865 (`0x1301`), offenbar byteweise gepackte Werte unklarer Bedeutung. Passt nicht zur Doku; die SB4 ist dort nicht als unterstütztes Gerät gelistet. |
 

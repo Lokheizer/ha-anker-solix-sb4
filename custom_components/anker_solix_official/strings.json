@@ -127,11 +127,11 @@
         "name": "Battery Capacity"
       },
       "power_station_status": {
-        "name": "Power Station Status",
+        "name": "Status",
         "state": {
           "unknown": "Unknown",
-          "grid_tied": "Grid-tied Operation",
-          "off_grid": "Off-grid Operation",
+          "grid_tied": "On-Grid",
+          "off_grid": "Off-Grid",
           "standby": "Standby",
           "fault": "Fault"
         }
@@ -166,6 +166,15 @@
       },
       "meter_sw_version": {
         "name": "Firmware Version"
+      },
+      "total_active_power": {
+        "name": "Total Active Power"
+      },
+      "grid_import_energy": {
+        "name": "Grid Import Energy"
+      },
+      "grid_export_energy": {
+        "name": "Grid Export Energy"
       },
       "primary_total_active_power": {
         "name": "Main CT Total Active Power"
@@ -332,6 +341,13 @@
         "state": {
           "charge": "Grid-to-Battery Charge Power",
           "discharge": "On-Grid Port Output Power"
+        }
+      },
+      "battery_power_direction_inverter": {
+        "name": "Grid Flow",
+        "state": {
+          "charge": "Inverter Charge Power",
+          "discharge": "Inverter Discharge Power"
         }
       },
       "export_power_control": {

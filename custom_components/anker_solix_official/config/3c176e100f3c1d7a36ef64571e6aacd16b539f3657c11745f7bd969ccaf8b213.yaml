@@ -32,7 +32,6 @@ batch_read_ranges:
     - 32768-32774
   holding:
     - 10060-10072
-    - 10074-10081
     - 60000-60003
 
 # =======================================================================
@@ -66,6 +65,20 @@ read_quantities:
     gain: 1
     count: 6
     icon: "mdi:information"
+
+  power_station_status:
+    translation_key: "power_station_status"
+    address: 10000
+    data_type: "UINT16"
+    unit: "/"
+    gain: 1
+    count: 1
+    icon: "mdi:information-outline"
+    value_mapping:
+      1: "grid_tied"
+      2: "off_grid"
+      3: "standby"
+      4: "fault"
 
   # Battery related data points
   battery_soc:
@@ -155,6 +168,9 @@ read_quantities:
     icon: "mdi:transmission-tower-import"
     power_split_mode: "negative_only"
 
+  # AC Output - register 10208 is signed grid-tie port active power
+  # (positive = discharging, negative = charging). The plugin exposes it
+  # as AC Output, so negative (charging) values are clamped to 0.
   ac_grid_output_power:
     translation_key: "ac_grid_output_power"
     address: 10208
@@ -163,6 +179,7 @@ read_quantities:
     gain: 1
     count: 2
     icon: "mdi:transmission-tower-export"
+    power_split_mode: "positive_only"
 
   pv_total_generation:
     translation_key: "pv_total_generation"
@@ -359,15 +376,12 @@ control_items:
     data_type_category: "control"
     display_type: "input"
     min_value: 0
-    max_value: 10000
+    max_value: 99999
     step: 1
     direction_entity: "battery_power_direction"
-    max_charge_power_entity: "max_charge_power"
-    max_discharge_power_entity: "max_discharge_power"
     visibility_entity: "operating_mode"
     visibility_value: 3
-    never_read_device: true  # NEVER read from device, only show user's input
-    default_value: 0  # Default value when user hasn't set anything (must >= min_value)
+    # Display the magnitude of the signed 10071/10072 setpoint from each poll.
 
   charging_limit_soc:
     translation_key: "charging_limit_soc"

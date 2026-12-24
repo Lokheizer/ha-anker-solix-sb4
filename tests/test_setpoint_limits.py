@@ -1,8 +1,9 @@
 """Tests for the fixed charge/discharge setpoint limits (fork, setpoint_limits.py).
 
 Upstream issue #172: limiting the setpoint to the currently available charge
-power keeps the battery heating from starting. The SB4 E5000 Pro uses fixed
-limits per direction instead (3600 W charge, 2500 W discharge).
+power keeps the battery heating from starting. Upstream allows up to 99999 W
+since 1.6.0; the SB4 E5000 Pro uses its real limits per direction instead
+(3600 W charge, 2500 W discharge).
 """
 
 from __future__ import annotations
@@ -49,19 +50,19 @@ class TestFixedDirectionMax:
         self, coord, direction, expected
     ) -> None:
         coord._user_selections["dir"] = direction
-        assert fixed_direction_max(_config(), coord) == expected
+        assert fixed_direction_max(_config(), coord.get_user_selection) == expected
 
     @pytest.mark.parametrize("direction", [None, "sideways"])
     def test_unknown_direction_uses_largest_limit(self, coord, direction) -> None:
         if direction is not None:
             coord._user_selections["dir"] = direction
-        assert fixed_direction_max(_config(), coord) == 3600
+        assert fixed_direction_max(_config(), coord.get_user_selection) == 3600
 
     def test_without_direction_entity_uses_largest_limit(self, coord) -> None:
         coord._user_selections["dir"] = "discharge"
         cfg = _config()
         cfg.pop("direction_entity")
-        assert fixed_direction_max(cfg, coord) == 3600
+        assert fixed_direction_max(cfg, coord.get_user_selection) == 3600
 
     @pytest.mark.parametrize("raw", [None, {}, [3600, 2500], "3600"])
     def test_missing_or_malformed_config_keeps_upstream_logic(
@@ -70,7 +71,7 @@ class TestFixedDirectionMax:
         cfg = _config(direction_max_values=raw)
         if raw is None:
             cfg.pop("direction_max_values")
-        assert fixed_direction_max(cfg, coord) is None
+        assert fixed_direction_max(cfg, coord.get_user_selection) is None
 
     def test_invalid_entries_are_ignored(self, coord) -> None:
         coord._user_selections["dir"] = "charge"
@@ -83,16 +84,16 @@ class TestFixedDirectionMax:
             }
         )
         # The charge entry is invalid: fall back to the largest valid limit.
-        assert fixed_direction_max(cfg, coord) == 2500
+        assert fixed_direction_max(cfg, coord.get_user_selection) == 2500
 
     def test_only_invalid_entries_keep_upstream_logic(self, coord) -> None:
         cfg = _config(direction_max_values={"charge": -1, "discharge": None})
-        assert fixed_direction_max(cfg, coord) is None
+        assert fixed_direction_max(cfg, coord.get_user_selection) is None
 
     def test_never_below_min_value(self, coord) -> None:
         coord._user_selections["dir"] = "discharge"
         cfg = _config(min_value=3000)
-        assert fixed_direction_max(cfg, coord) == 3000
+        assert fixed_direction_max(cfg, coord.get_user_selection) == 3000
 
 
 def _make_setpoint(coord, **config) -> ModbusLocalDeviceNumber:
@@ -102,11 +103,10 @@ def _make_setpoint(coord, **config) -> ModbusLocalDeviceNumber:
         "icon": "mdi:lightning-bolt",
         "unit": "W",
         "min_value": 0,
-        "max_value": 10000,
+        "max_value": 99999,
         "direction_entity": "dir",
         "max_charge_power_entity": "mc",
         "max_discharge_power_entity": "md",
-        "never_read_device": True,
         "direction_max_values": dict(LIMITS),
     }
     cfg.update(config)
@@ -131,11 +131,25 @@ class TestSetpointEntity:
         assert entity.native_max_value == 2500
         assert entity.max_value == 2500
 
-    def test_without_fixed_limits_upstream_dynamic_limit_applies(self, coord) -> None:
+    @pytest.mark.parametrize(("raw", "expected"), [(-1800, 3600), (1800, 2500)])
+    def test_limit_follows_the_sign_read_from_the_device(
+        self, coord, raw, expected
+    ) -> None:
+        """The limit must match the direction the value is written with."""
+        coord.data = {"dir": raw, "battery_power_setpoint": raw}
+        coord._user_selections["dir"] = "discharge" if raw < 0 else "charge"
+        assert _make_setpoint(coord).native_max_value == expected
+
+    def test_pending_direction_change_wins_over_stale_readback(self, coord) -> None:
+        coord.data = {"dir": -1800, "battery_power_setpoint": -1800}
+        coord.set_write_protection("dir", "discharge", 10.0)
+        assert _make_setpoint(coord).native_max_value == 2500
+
+    def test_without_fixed_limits_upstream_static_limit_applies(self, coord) -> None:
         coord.data = {"mc": -1045, "md": 2500}
         coord._user_selections["dir"] = "charge"
         entity = _make_setpoint(coord, direction_max_values=None)
-        assert entity.native_max_value == 1045
+        assert entity.native_max_value == 99999
 
     async def test_charge_above_available_power_is_written(self, coord) -> None:
         coord.data = {"mc": -1045, "md": 2500}
@@ -143,7 +157,7 @@ class TestSetpointEntity:
         entity = _make_setpoint(coord)
         await entity.async_set_native_value(2500)
         coord.write_register.assert_awaited_once_with(10071, -2500, "INT32")
-        assert coord._user_selections["battery_power_setpoint"] == 2500
+        assert coord.get_protected_value("battery_power_setpoint") == (True, 2500)
 
     def test_attributes_show_fixed_limit_and_available_power(self, coord) -> None:
         coord.data = {"mc": -1045, "md": 2500}
@@ -183,7 +197,7 @@ class TestSb4Config:
         "8fcbb87c685781b1d70d784a79eb923098955df2aaf199095ce7767bb70b913d.yaml",
     ],
 )
-def test_other_devices_keep_upstream_dynamic_limit(config_name: str) -> None:
+def test_other_devices_keep_upstream_limit(config_name: str) -> None:
     cfg = yaml.safe_load(
         (SB4_CONFIG_PATH.parent / config_name).read_text(encoding="utf-8")
     )
